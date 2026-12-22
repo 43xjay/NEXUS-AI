@@ -1,6 +1,7 @@
 export type Mode = "paper" | "demo";
 export type Config = {
   botChooses: boolean;
+  paperTrials: boolean;
   autoPick: boolean;
   markets: string[];
   rules: Record<string, number>;
@@ -41,6 +42,7 @@ export type Token = {
   liquidityChange?: number;
 };
 export type Signal = {
+  trial?: boolean;
   edge?: {
     adjusted: number | null;
     minutes: number;
@@ -48,6 +50,7 @@ export type Signal = {
     gross: number | null;
     net: number | null;
     samples: number;
+    bars: number;
   };
   decision: string;
   strategy: string;
@@ -63,6 +66,7 @@ export type Signal = {
   depth: number;
 };
 export type Position = {
+  trial?: boolean;
   symbol: string;
   qty: string;
   basis: string;
@@ -73,6 +77,7 @@ export type Position = {
   strategy: string;
 };
 export type Order = {
+  trial?: boolean;
   botChoice?: boolean;
   id: string;
   symbol: string;
@@ -132,6 +137,7 @@ export type Study = {
 };
 export type State = {
   selection: {
+    groups: Record<string, string[]>;
     limit: number;
     watching: string[];
     total: number;

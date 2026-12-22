@@ -323,6 +323,7 @@ class Live:
         cfg = Config(**self.engine.state["config"])
         cfg.strategies.pop("Meme momentum", None)
         cfg.botChooses = False
+        cfg.paperTrials = False
         cfg.autoPick = False  # Historical selector is restricted to simulation.
         require(cfg.strategies, "Enable a non-speculative strategy")
         r = cfg.rules

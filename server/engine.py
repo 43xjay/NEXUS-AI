@@ -28,6 +28,9 @@ def pause(state, rows, message, emergency=False):
     log(rows, "Emergency" if emergency else "Paused", message)
 
 
+SETTINGS = {"config", "choose", "chooseEight", "enableTrials", "disableTrials"}
+
+
 class Engine:
     def __init__(self, db, mode):
         self.db = db
@@ -150,10 +153,20 @@ class Engine:
                 ("deposit", dict(deposit=str(cmd.balance), previous=a["id"]), None)
             )
             log(rows, "System", "New virtual account · prior history archived")
-        elif action in ("choose", "chooseEight", "config"):
+        elif action in SETTINGS:
             if st["running"] or a["pending"]:
                 raise ValueError("Pause before changing limits or coin selection")
-            if action in ("choose", "chooseEight"):
+            if action in ("enableTrials", "disableTrials"):
+                if (
+                    self.mode != "paper"
+                    or not st["config"]["botChooses"]
+                    or cmd.config is not None
+                ):
+                    raise ValueError("Use Bot chooses in paper mode to change trials")
+                cfg = Config(
+                    **{**st["config"], "paperTrials": action == "enableTrials"}
+                )
+            elif action in ("choose", "chooseEight"):
                 # Read limits from the current server state, never a stale tab.
                 if cmd.config is not None:
                     raise ValueError("Coin selection cannot change risk settings")
@@ -164,12 +177,19 @@ class Engine:
                 cfg = cmd.config
             if cfg is None or not set(cfg.markets) <= self.markets.keys():
                 raise ValueError("Unsupported market for this mode")
+            if cfg.paperTrials and self.mode != "paper":
+                raise ValueError("Trials are restricted to paper trading")
             rows.append(("version", dict(time=now, config=st["config"]), None))
             st["config"] = cfg.model_dump()
             log(
                 rows,
                 "System",
                 f"Bot chooses across all supported markets · up to {cfg.rules.bot_limit} picks"
+                + (
+                    " · paper trials enabled"
+                    if cfg.paperTrials
+                    else " · strict history"
+                )
                 if cfg.botChooses
                 else "Custom market configuration saved",
             )
@@ -236,11 +256,11 @@ class Engine:
                         cmd.key,
                     )
         self.commit(st, rows)
-        if action in ("choose", "chooseEight", "config", "start", "stop", "reset"):
+        if action in SETTINGS or action in ("start", "stop", "reset"):
             self.epoch += 1
             self.deferred.clear()
             self.lastScan.clear()
-        if action in ("choose", "chooseEight", "config") and self.quotes:
+        if action in SETTINGS and self.quotes:
             self.signals = self.scan(cfg, now)
 
     def settled(self, sym):
@@ -294,7 +314,9 @@ class Engine:
         )
         a["pending"][o["id"]] = o
         rows.append(("order", deepcopy(o), o["id"]))
-        if o.get("botChoice"):
+        if o.get("trial"):
+            log(rows, "Order", "Paper trial · quarter size · awaiting next quote", sym)
+        elif o.get("botChoice"):
             log(
                 rows,
                 "Order",
@@ -357,6 +379,7 @@ class Engine:
                     and (
                         self.signals[sym]["decision"] != "BUY"
                         or self.signals[sym]["strategy"] != o["strategy"]
+                        or bool(self.signals[sym].get("trial")) != bool(o.get("trial"))
                     )
                 ):
                     raise ValueError("Signal expired before execution")
@@ -397,6 +420,7 @@ class Engine:
                 now // 60,
                 s["decision"],
                 s["reason"] if s["decision"] == "REJECT" else s["strategy"],
+                bool(s.get("trial")),
                 st["running"],
             )
             changed = self.lastScan.get(sym) != fingerprint
@@ -508,7 +532,34 @@ class Engine:
                         and fits(sym)
                     ):
                         watching.append(sym)
+        # One mutually exclusive status per enabled symbol, independent of
+        # whether the operator has armed the paper worker.
+        groups = {}
+        for sym in universe:
+            s = signals.get(sym)
+            if sym in held or sym in pending:
+                label = "Held or queued"
+            elif not current or not s or not s["checks"]["Continuous history"]:
+                label = "Waiting for data"
+            elif not all(s["checks"].values()):
+                label = "Market checks failed"
+            elif sym in candidates:
+                label = "Eligible"
+            elif s["decision"] in ("BUY", "REJECT"):
+                label = "Risk or capacity limit"
+            elif s.get("edge"):
+                label = (
+                    "Too few matches"
+                    if s["edge"]["adjusted"] is None
+                    else "Below entry margin"
+                )
+            elif s["strategy"] == "Strategy scan":
+                label = "No strategy signal"
+            else:
+                label = "Move below costs"
+            groups.setdefault(label, []).append(sym)
         return dict(
+            groups=groups,
             limit=cfg.rules.bot_limit if cfg.botChooses else cfg.rules.slots,
             watching=watching,
             total=len(universe),

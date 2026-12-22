@@ -538,6 +538,8 @@ class Command(Strict):
         "config",
         "choose",
         "chooseEight",
+        "enableTrials",
+        "disableTrials",
         "watch",
         "order",
         "basket",

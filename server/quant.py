@@ -93,6 +93,7 @@ class Config(Strict):
     # markets remains the operator's saved list while the bot has control.
     botChooses: bool = False
     autoPick: bool = False
+    paperTrials: bool = False
     rules: Rules = Rules()
     strategies: dict[str, int] = dict.fromkeys(STRATEGIES[:5], 60)
 
@@ -100,6 +101,8 @@ class Config(Strict):
     def require_estimate(self):
         if self.botChooses:
             self.autoPick = True
+        else:
+            self.paperTrials = False
         return self
 
     def universe(self, supported):
@@ -283,6 +286,13 @@ def assess(q, bars, cfg, now):
                 reason=f"10m {m:+.2f}% · volume {rv:.2f}× · RSI {f['rsi']:.0f}",
             )
             if cfg.autoPick:
-                select(out, closed, r)
+                select(
+                    out,
+                    closed,
+                    r,
+                    trials=cfg.botChooses
+                    and cfg.paperTrials
+                    and q["source"] in ("Kraken", "Replay"),
+                )
             break
     return out

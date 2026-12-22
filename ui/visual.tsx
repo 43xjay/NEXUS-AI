@@ -199,13 +199,15 @@ export function Core({
             focus +
             "/USD · " +
             (current.reason ?? "Awaiting account checks")
-        : event?.type === "Trade"
-          ? event.message
-          : event?.type === "Order"
-            ? "Order approved"
-            : s.focusSymbol
-              ? "Analyzing " + focus + "/USD"
-              : "Scanning markets";
+        : !s.running
+          ? "Trading paused"
+          : event?.type === "Trade"
+            ? event.message
+            : event?.type === "Order"
+              ? "Order approved"
+              : s.focusSymbol
+                ? "Analyzing " + focus + "/USD"
+                : "Scanning markets";
   return (
     <section
       className={
@@ -216,7 +218,14 @@ export function Core({
         <Orbit className="blue" />
         Nexus Core
         <span
-          className={"pill " + (halted ? "red" : s.fresh ? "green" : "muted")}
+          className={
+            "pill " +
+            (halted
+              ? "red"
+              : s.fresh && (liveFocus || s.running)
+                ? "green"
+                : "muted")
+          }
         >
           <i />
           {halted
@@ -225,7 +234,9 @@ export function Core({
               ? "Idle"
               : liveFocus
                 ? "Live"
-                : "Scanning"}
+                : s.running
+                  ? "Scanning"
+                  : "Paused"}
         </span>
         <button
           title={big ? "Collapse network" : "Expand network"}

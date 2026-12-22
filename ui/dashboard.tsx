@@ -316,7 +316,10 @@ export function Trades({ trades }: { trades: Order[] }) {
               </td>
               <td>{(+o.fee).toFixed(5)}</td>
               <td>{pct(o.slip)}</td>
-              <td>{o.strategy}</td>
+              <td>
+                {o.trial && <span className="amber">Trial · </span>}
+                {o.strategy}
+              </td>
               <td>{o.status}</td>
               <td>{o.id}</td>
             </tr>
@@ -364,7 +367,10 @@ export function Positions({ s, cmd }: Props) {
               <td className={tone(+p.qty * +p.mark - +p.basis)}>
                 {money(+p.qty * +p.mark - +p.basis)}
               </td>
-              <td>{p.strategy}</td>
+              <td>
+                {p.trial && <span className="amber">Trial · </span>}
+                {p.strategy}
+              </td>
               <td>{stamp(p.time)}</td>
               <td>
                 <button
@@ -389,30 +395,62 @@ export function Positions({ s, cmd }: Props) {
 function CoinSelection({ s, cmd, go, select }: Props) {
   const [busy, setBusy] = useState(false);
   const auto = s.config.botChooses;
+  const trials = auto && s.mode === "paper" && s.config.paperTrials;
+  async function changeScope(action: string) {
+    setBusy(true);
+    try {
+      await cmd(action);
+    } finally {
+      setBusy(false);
+    }
+  }
   const { total, ready, passed, candidates, limit, watching } = s.selection;
   const pending = Object.values(s.account.pending);
   const buys = pending.filter((o) => o.side === "BUY").map((o) => o.symbol);
   const positions = Object.keys(s.account.positions);
   const slots = [
-    ...positions.map((sym) => ({ sym, label: "Held", color: "green" })),
-    ...buys.map((sym) => ({ sym, label: "Queued", color: "amber" })),
-    ...candidates.map((sym) => ({ sym, label: "Preview", color: "blue" })),
+    ...positions.map((sym) => ({
+      sym,
+      label: s.account.positions[sym].trial ? "Trial held" : "Held",
+      color: "green",
+    })),
+    ...buys.map((sym) => ({
+      sym,
+      label: pending.find((o) => o.symbol === sym)?.trial
+        ? "Trial queued"
+        : "Queued",
+      color: "amber",
+    })),
+    ...candidates.map((sym) => ({
+      sym,
+      label: s.signals[sym]?.trial ? "Trial preview" : "Preview",
+      color: "blue",
+    })),
     ...watching.map((sym) => ({ sym, label: "Watching", color: "" })),
   ];
   const hasStrategies = Object.keys(s.config.strategies).length > 0;
   function summary() {
     if (s.emergency) return "Emergency lock";
+    if (!s.running && !buys.length) return "Paused · no automatic entries";
     if (!hasStrategies) return "No strategies enabled";
     if (!total) return "Automatic entries off";
     if (!s.fresh) return "Waiting for fresh quotes";
     if (buys.length) return buys.length + " queued · awaiting fills";
     if (!ready) return "Gathering price history";
-    if (!s.running) return "Paused · no orders being placed";
+    if (candidates.length) return "Buy setup · waiting for order confirmation";
     if (positions.length >= limit) return "At capacity · monitoring exits";
     if (positions.length)
       return "Monitoring positions and scanning for entries";
     if (!passed) return "Waiting for market checks to pass";
-    return "No qualifying entry · waiting";
+    const reasons = Object.entries(s.selection.groups)
+      .filter(
+        ([label]) =>
+          !["Waiting for data", "Market checks failed"].includes(label),
+      )
+      .sort((a, b) => b[1].length - a[1].length);
+    return (
+      passed + " passed checks · " + (reasons[0]?.[0] ?? "Waiting for a buy")
+    );
   }
   return (
     <section className="panel coinSelection" aria-label="Coin selection">
@@ -431,18 +469,35 @@ function CoinSelection({ s, cmd, go, select }: Props) {
       )}
       <span className="scopeStatus">{summary()}</span>
       <div className="flex scopeActions">
+        {auto &&
+          s.mode === "paper" &&
+          (!s.running ? (
+            <button
+              className="memeTab"
+              title={
+                trials
+                  ? "Require the full historical estimate"
+                  : "Allow quarter-size paper entries for strong momentum with too few historical matches"
+              }
+              disabled={
+                busy || !!pending.length || s.live.running || s.emergency
+              }
+              onClick={() =>
+                changeScope(trials ? "disableTrials" : "enableTrials")
+              }
+            >
+              {trials ? "Use strict mode" : "Enable paper trials"}
+            </button>
+          ) : (
+            <small className={trials ? "amber" : "muted"}>
+              {trials ? "Paper trials on" : "Strict mode"}
+            </small>
+          ))}
         {auto && !s.running && limit < 8 && (
           <button
             className="memeTab"
             disabled={busy || !!pending.length || s.live.running}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await cmd("chooseEight");
-              } finally {
-                setBusy(false);
-              }
-            }}
+            onClick={() => changeScope("chooseEight")}
           >
             Use 8 slots
           </button>
@@ -451,14 +506,7 @@ function CoinSelection({ s, cmd, go, select }: Props) {
           <button
             className="memeTab"
             disabled={busy || !!pending.length || s.live.running}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await cmd("choose");
-              } finally {
-                setBusy(false);
-              }
-            }}
+            onClick={() => changeScope("choose")}
           >
             Let bot choose
           </button>
@@ -473,6 +521,13 @@ function CoinSelection({ s, cmd, go, select }: Props) {
           <ArrowUpRight size={14} />
         </button>
       </div>
+      {trials && !s.running && (
+        <small className="trialNote">
+          Paper trials on · Start bot to allow quarter-size simulations for
+          strong momentum with too few matches. These trades have no return
+          estimate and can lose money.
+        </small>
+      )}
       {auto && (
         <div className="coinSlots" aria-label="Bot slots" role="list">
           {Array.from({ length: limit }, (_, i) => {

@@ -165,3 +165,59 @@ test("an existing paper account can opt into eight slots without changing its bu
     await configure(original);
   }
 });
+
+test("paper trials are opt-in, reversible and keep saved limits", async ({
+  page,
+}) => {
+  const getState = async () =>
+    (await page.request.get("/api/paper/state")).json();
+  const original = await getState();
+  expect(original.config.paperTrials).toBe(false);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  try {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Enable paper trials" }).click();
+    await expect(page.locator(".trialNote")).toContainText("quarter-size");
+    await page.reload();
+    await expect(
+      page.getByRole("button", { name: "Use strict mode" }),
+    ).toBeVisible();
+    const saved = await getState();
+    expect(saved.config).toEqual({ ...original.config, paperTrials: true });
+    expect(saved.running).toBe(false);
+    expect(saved.live.running).toBe(false);
+    await page.locator('nav [title="Strategies"]').click();
+    await expect(
+      page.getByRole("checkbox", { name: "Enable paper trials" }),
+    ).toBeChecked();
+    await page.locator('nav [title="Dashboard"]').click();
+    await page.setViewportSize({ width: 360, height: 800 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(360);
+    await page.getByRole("button", { name: "Use strict mode" }).click();
+    await expect(
+      page.getByRole("button", { name: "Enable paper trials" }),
+    ).toBeVisible();
+    expect((await getState()).config).toEqual(original.config);
+    await page.getByLabel("Trading mode").selectOption("demo");
+    await expect(page.locator(".core .pill")).toHaveText("Paused");
+    await expect(
+      page.getByRole("button", { name: "Enable paper trials" }),
+    ).toHaveCount(0);
+    await page.locator(".scopeActions").getByText("View scan").click();
+    const groups = page.getByRole("group", { name: "Scan results" });
+    await expect(groups).toBeVisible();
+    await groups.locator("button").first().click();
+    await expect(page.locator(".scanList button").first()).toBeVisible();
+    await page.locator(".scanList button").first().click();
+    await expect(page.locator(".scanReasons")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await page.request.post("/api/paper/command", {
+      headers: { "X-Nexus": "1" },
+      data: { action: "config", config: original.config },
+    });
+  }
+});

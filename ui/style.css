@@ -2022,3 +2022,57 @@ img.coin {
     min-height: 39px;
   }
 }
+.trialNote {
+  flex-basis: 100%;
+  color: #e6be83;
+  line-height: 1.5;
+}
+.scopeActions {
+  flex-wrap: wrap;
+}
+.scanReasons {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.scanReasons > div + div {
+  margin-top: 10px;
+}
+.reasonFilter {
+  background: #101722;
+  color: #b7c5d9;
+  border: 1px solid #243043;
+  padding: 6px 9px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.reasonFilter b {
+  font: 500 12px "JetBrains Mono";
+  color: #e6edf6;
+}
+.reasonFilter:hover,
+.reasonFilter[aria-pressed="true"] {
+  border-color: #4a8dde;
+  background: #12243a;
+  color: #87c0ff;
+}
+.scanList {
+  max-height: 230px;
+  overflow: auto;
+}
+.scanList button {
+  display: grid;
+  grid-template-columns: 20px minmax(64px, 12%) 1fr 16px;
+  text-align: left;
+  border-bottom: 1px solid #222d3b;
+  padding: 8px 4px;
+  font-size: 12px;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.scanList button span {
+  color: #a6b5c6;
+}
+.scanList button:hover {
+  background: #121b27;
+}

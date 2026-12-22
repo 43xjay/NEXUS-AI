@@ -126,7 +126,9 @@ export function Markets({
           type="button"
           className="secondary"
           aria-pressed={!cfg.botChooses}
-          onClick={() => edit({ ...cfg, botChooses: false })}
+          onClick={() =>
+            edit({ ...cfg, botChooses: false, paperTrials: false })
+          }
         >
           Custom list
         </button>
@@ -159,9 +161,29 @@ export function Markets({
             Auto-pick
           </label>
         )}
+        {s.mode === "paper" && cfg.botChooses && (
+          <>
+            <label>
+              <input
+                type="checkbox"
+                checked={cfg.paperTrials}
+                onChange={(e) =>
+                  edit({ ...cfg, paperTrials: e.target.checked })
+                }
+              />
+              Enable paper trials
+            </label>
+            <p>
+              With fewer than eight matches, test strong momentum at a quarter
+              of normal size. Requires confirmed gains over 3, 10 and 30
+              minutes, sustained volume and a score of at least 70. Trials have
+              no return estimate and can lose money.
+            </p>
+          </>
+        )}
         <p>
           {cfg.autoPick
-            ? "Rank setups by estimated return after spread, fees and slippage. Require at least 8 similar periods and over 0.10% after an uncertainty deduction. Automatic positions expire after at most 15 minutes."
+            ? "Standard entries need 8 similar periods and over 0.10% after spread, fees, slippage and an uncertainty deduction. Automatic positions expire after at most 15 minutes."
             : "Rank qualifying setups by strategy score. Automatic entries are still enabled for selected coins."}
         </p>
         <small>

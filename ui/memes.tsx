@@ -13,6 +13,61 @@ import {
 } from "./api";
 import { Coin } from "./visual";
 
+function ScanReasons({ s, select, go }: Pick<Props, "s" | "select" | "go">) {
+  const [filter, choose] = useState("");
+  const groups = s.selection.groups;
+  const current = groups[filter] ?? [];
+  if (!s.fresh || !s.selection.total) return null;
+  return (
+    <div className="scanReasons">
+      <div className="flex wrap">
+        <strong>Latest scan</strong>
+        <small>Each market appears once. Select a group for details.</small>
+      </div>
+      <div className="flex wrap" role="group" aria-label="Scan results">
+        {Object.entries(groups)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([name, syms]) => (
+            <button
+              key={name}
+              className="reasonFilter"
+              aria-pressed={filter === name}
+              onClick={() => choose(filter === name ? "" : name)}
+            >
+              {name}
+              <b>{syms.length}</b>
+            </button>
+          ))}
+      </div>
+      {!!current.length && (
+        <div className="scanList" aria-label={filter}>
+          {current.map((sym) => {
+            const signal = s.signals[sym];
+            const reason =
+              filter === "Risk or capacity limit" && signal?.decision === "BUY"
+                ? "No reservation available at this rank"
+                : signal?.reason;
+            return (
+              <button
+                key={sym}
+                onClick={() => {
+                  select(sym);
+                  go("Token explorer");
+                }}
+              >
+                <Coin sym={sym} size={18} />
+                <strong>{sym}</strong>
+                <span>{reason || "Waiting for a quote"}</span>
+                <ArrowUpRight size={14} />
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function AutoPick({ s, select, go }: Props) {
   const { total, ready, candidates: picks, ranked: cases } = s.selection;
   const queued = Object.values(s.account.pending)
@@ -77,14 +132,21 @@ export function AutoPick({ s, select, go }: Props) {
               : !enabled
                 ? "Auto-pick is off. Entries rank by strategy score."
                 : !picks.length
-                  ? "No qualifying entry. The bot can stay in cash."
+                  ? "No qualifying buy. Watching reserves no funds."
                   : s.running
                     ? "Highest adjusted return first. Each order still needs risk approval."
                     : "Preview only. Start the bot to trade with virtual funds."}
         {enabled
-          ? " Estimates use up to 500 closed one-minute candles, minus round-trip costs and one standard error. Actual returns can differ."
+          ? " Standard entries need eight comparable periods in up to 719 closed minutes and over 0.10% after costs and uncertainty."
           : ""}
       </p>
+      {s.config.paperTrials && (
+        <p className="amber">
+          Paper trials on · New momentum setups with too few matches can enter
+          at quarter size. No forecast is available for trials.
+        </p>
+      )}
+      <ScanReasons s={s} select={select} go={go} />
       {enabled && setups.length > 0 && (
         <div className="scroll">
           <table>
@@ -124,7 +186,8 @@ export function AutoPick({ s, select, go }: Props) {
                     </td>
                     <td>{a.strategy}</td>
                     <td>
-                      {edge.samples < 8 ? edge.samples + " / 8" : edge.samples}
+                      {edge.samples < 8 ? edge.samples + " / 8" : edge.samples}{" "}
+                      <small>· {edge.bars}m</small>
                     </td>
                     <td>{pct(edge.gross)}</td>
                     <td>{edge.cost.toFixed(2)}%</td>
@@ -134,7 +197,11 @@ export function AutoPick({ s, select, go }: Props) {
                     </td>
                     <td title={a.reason}>
                       {queued.includes(k) ? "Queued" : a.decision}{" "}
-                      {edge.samples < 8 ? "· too few periods" : ""}
+                      {a.trial
+                        ? "· paper trial"
+                        : edge.samples < 8
+                          ? "· too few periods"
+                          : ""}
                     </td>
                   </tr>
                 );

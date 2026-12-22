@@ -6,6 +6,7 @@ from statistics import fmean, stdev
 MIN_CASES = 8
 MARGIN = 0.10
 HORIZON = 15
+MAX_HISTORY = 719  # 720 Kraken OHLC rows less the provisional minute.
 
 
 def context(bars, i):
@@ -35,14 +36,30 @@ def outcome(path, rules):
 
 
 def estimate(closed, spread, rules):
+    # Preserve the original estimate whenever available, even when negative.
+    # Only widen an under-sampled window. Never cross a gap or use a future bar.
+    result = _window(closed[-500:], spread, rules)
+    if result["samples"] < MIN_CASES and len(closed) > 500:
+        wider = _window(closed[-MAX_HISTORY:], spread, rules)
+        if wider["samples"] > result["samples"]:
+            return wider
+    return result
+
+
+def _window(bars, spread, rules):
     # Disjoint forward returns. Leave the current feature window out of outcomes.
-    bars = closed[-500:]
     minutes = min(HORIZON, rules.expiry)
     cost = spread + 2 * (rules.fee + rules.slippage)
     result = dict(
-        minutes=minutes, cost=cost, samples=0, gross=None, net=None, adjusted=None
+        minutes=minutes,
+        cost=cost,
+        samples=0,
+        gross=None,
+        net=None,
+        adjusted=None,
+        bars=len(bars),
     )
-    if len(bars) < 21 + MIN_CASES * minutes:
+    if len(bars) < 22 + MIN_CASES * minutes:
         return result
     current = context(bars, len(bars) - 1)
     if not current:
@@ -88,15 +105,41 @@ def estimate(closed, spread, rules):
     return result
 
 
-def select(signal, closed, rules):
+def trial_block(signal, closed, rules, edge):
+    """Test unusual momentum on paper only. A past move is not a return forecast."""
+    features = signal["features"]
+    recent = closed[-150:]
+    if len(recent) < 150 or any(b[0] - a[0] != 60 for a, b in zip(recent, recent[1:])):
+        return "Need 150 continuous closed minutes"
+    if signal["strategy"] == "Mean reversion" or signal["score"] < 70:
+        return "Waiting for a momentum setup scoring at least 70"
+    if sum(b[5] > 0 for b in recent[-15:]) < 12 or features["volumeRatio"] < 1:
+        return "Waiting for sustained volume"
+    if min(features["momentum"], rules.target) <= edge["cost"] + MARGIN:
+        return "10m move or target below costs plus buffer"
+    if features["trend"] <= 0 or features["close"] <= max(
+        recent[-4][4], recent[-31][4], features["vwap"]
+    ):
+        return "Waiting for 3m and 30m gains, rising trend and price above VWAP"
+    return None
+
+
+def select(signal, closed, rules, *, trials=False):
     edge = estimate(closed, signal["spread"], rules)
     signal.update(edge=edge, cost=edge["cost"])
     adjusted = edge["adjusted"]
     if adjusted is None:
-        signal.update(
-            decision="HOLD",
-            reason=f"Auto-pick · {edge['samples']}/{MIN_CASES} comparable periods",
-        )
+        reason = f"Auto-pick · {edge['samples']}/{MIN_CASES} comparable periods"
+        if trials:
+            blocked = trial_block(signal, closed, rules, edge)
+            if not blocked:
+                signal.update(
+                    trial=True,
+                    reason=f"Paper trial · 10m {signal['features']['momentum']:+.2f}% · quarter size · no forecast",
+                )
+                return
+            reason += " · " + blocked
+        signal.update(decision="HOLD", reason=reason)
         return
     reason = (
         f"Auto-pick · {adjusted:+.2f}% adjusted after costs · {edge['samples']} periods"
@@ -110,4 +153,12 @@ def select(signal, closed, rules):
 def priority(item):
     symbol, signal = item
     adjusted = signal.get("edge", {}).get("adjusted")
-    return (-(adjusted if adjusted is not None else 0), -signal["score"], symbol)
+    # Established estimates have priority over uncalibrated experiments.
+    tier = (
+        0
+        if adjusted is not None and adjusted > MARGIN
+        else 1
+        if signal.get("trial")
+        else 2
+    )
+    return (tier, -(adjusted if adjusted is not None else 0), -signal["score"], symbol)

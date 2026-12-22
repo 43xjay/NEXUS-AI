@@ -2,6 +2,7 @@ from statistics import fmean, pstdev
 
 from .broker import account, exit_reason, fill, halt, mark, order
 from .quant import assess
+from .selection import MAX_HISTORY
 from .model import VERSIONS, opinion
 
 
@@ -29,7 +30,10 @@ def replay(symbol, bars, balance, config, spread, first=0, end=None, version=Non
             trades=0,
         )
         m = mark(a, {symbol: q}, now)
-        s = assess(q, prior, config, now)
+        # Preserve the existing simulated book and volume assumptions while
+        # matching the automatic selector's longer evidence window.
+        evidence = bars[max(0, i - MAX_HISTORY) : i] if config.autoPick else prior
+        s = assess(q, evidence, config, now)
         p = a["positions"].get(symbol)
         reason = exit_reason(p, r, now) if p else None
         if version and not p and s["decision"] == "BUY":

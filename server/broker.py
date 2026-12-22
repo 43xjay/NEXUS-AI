@@ -97,6 +97,7 @@ def order(symbol, side, amount, signal, now, limit=None, key=None):
         side=side,
         amount=str(amount),
         **({"edge": signal["edge"]} if side == "BUY" and "edge" in signal else {}),
+        **({"trial": True} if side == "BUY" and signal.get("trial") else {}),
         strategy=signal["strategy"],
         reason=signal["reason"],
         time=now,
@@ -166,6 +167,16 @@ def validate(a, m, q, s, o, r, now, *, reserve=False):
         cap = min(cap, room)
         if automatic:
             cap = min(cap, eq * d(r.memeExposure) / (100 * min(limit, r.memeSlots)))
+    if o.get("trial"):
+        if (
+            not automatic
+            or q["source"] not in ("Kraken", "Replay")
+            or not s.get("trial")
+        ):
+            raise ValueError("Paper trial no longer eligible")
+        # Size once relative to the normal budget, before limiting by the
+        # previously reserved amount on revalidation.
+        cap /= 4
     if "reserved" in o:
         cap = min(cap, d(o["reserved"]))
     amount = d(o["amount"]) or cap
@@ -217,9 +228,12 @@ def fill(a, m, q, s, o, r, now):
             time=now,
             strategy=o["strategy"],
             **({"horizon": o["edge"]["minutes"]} if "edge" in o else {}),
+            **({"trial": True} if o.get("trial") else {}),
         )
     else:
         p = a["positions"][sym]
+        if p.get("trial"):
+            o["trial"] = True
         basis = d(p["basis"]) * qty / d(p["qty"])
         cash += gross - fee
         pnl = gross - fee - basis
