@@ -25,6 +25,7 @@ import {
   type State,
 } from "./api";
 import { Basket, Markets } from "./markets";
+import { AutoPick, MemeLab } from "./memes";
 import { ModelLab } from "./models";
 import { Coin, Spark } from "./visual";
 import {
@@ -117,6 +118,7 @@ function Scanner(p: Props) {
   const { s, select, go } = p,
     [query, search] = useState(""),
     [only, filter] = useState(false),
+    [global, showGlobal] = useState(false),
     [memes, showMemes] = useState(false),
     [zoom, set] = useState(1),
     [token, inspect] = useState<Token>(),
@@ -141,8 +143,42 @@ function Scanner(p: Props) {
     go("Token explorer");
   };
   const t = s.tokens.find((x) => x.address === token?.address) ?? token;
+  const tabs = s.mode === "paper" && (
+    <div className="flex wrap scannerTabs">
+      <button
+        className="secondary"
+        aria-pressed={!global}
+        onClick={() => showGlobal(false)}
+      >
+        Kraken spot · {Object.keys(s.quotes).length}
+      </button>
+      <button
+        className="secondary"
+        aria-pressed={global}
+        onClick={() => showGlobal(true)}
+      >
+        Global meme lab
+      </button>
+      <small className="end">
+        Data by{" "}
+        <a href="https://www.coingecko.com/" target="_blank" rel="noreferrer">
+          CoinGecko
+        </a>{" "}
+        · Kraken
+      </small>
+    </div>
+  );
+  if (global && s.mode === "paper")
+    return (
+      <>
+        {tabs}
+        <MemeLab s={s} open={open} />
+      </>
+    );
   return (
     <>
+      {tabs}
+      <AutoPick {...p} />
       <div className="flex wrap">
         <input
           type="search"
@@ -195,7 +231,7 @@ function Scanner(p: Props) {
       <Basket key={s.mode} {...p} />
       <Card title="Opportunity radar">
         <div className="bubbles">
-          {list.map((q, i) => {
+          {list.slice(0, 16).map((q, i) => {
             const v = s.signals[q.symbol].score,
               size = zoom * (58 + v * 0.9);
             return (
@@ -207,6 +243,7 @@ function Scanner(p: Props) {
                 style={{
                   width: size,
                   height: size,
+                  fontSize: Math.min(12, (size * 1.3) / q.symbol.length),
                   animationDelay: -i * 0.86 + "s",
                 }}
               >
@@ -217,8 +254,8 @@ function Scanner(p: Props) {
           })}
         </div>
         <p>
-          Bubble size represents opportunity score. Color tracks change since
-          00:00 UTC on Kraken.
+          {list.length > 16 ? "Top 16 shown. " : ""}Bubble size represents
+          opportunity score. Color tracks change since 00:00 UTC on Kraken.
         </p>
         <div className="scroll">
           <table>
@@ -235,6 +272,7 @@ function Scanner(p: Props) {
                   "Volume ratio",
                   "Regime",
                   "Score",
+                  "Adjusted est.",
                   "Decision",
                 ].map((k) => (
                   <th key={k}>{k}</th>
@@ -267,7 +305,10 @@ function Scanner(p: Props) {
                     </td>
                     <td>{a.features.regime}</td>
                     <td>{a.score}</td>
-                    <td className={color(a.decision)}>{a.decision}</td>
+                    <td>{pct(a.edge?.adjusted)}</td>
+                    <td className={color(a.decision)} title={a.reason}>
+                      {a.decision}
+                    </td>
                   </tr>
                 );
               })}
@@ -399,6 +440,15 @@ function Explorer(p: Props) {
                 Opportunity: a.score + "/100",
                 Risk: a.risk + "/100",
                 "Round trip est.": pct(a.cost),
+                ...(a.edge
+                  ? {
+                      "Similar periods": a.edge.samples,
+                      "Gross estimate": pct(a.edge.gross),
+                      "After costs": pct(a.edge.net),
+                      "Adjusted estimate": pct(a.edge.adjusted),
+                      "Time limit": a.edge.minutes + " min",
+                    }
+                  : {}),
                 "Base slippage": "0.025% + impact",
                 Order:
                   pending?.status ??
@@ -1117,7 +1167,7 @@ export function Pages(p: Props & { page: string }) {
           Dashboard <ArrowRight />
         </button>
       </div>
-      {page === "Market scanner" && <Scanner {...p} />}
+      {page === "Market scanner" && <Scanner key={s.mode} {...p} />}
       {page === "Token explorer" && <Explorer {...p} />}
       {page === "Positions" && <Orders {...p} />}
       {page === "Trade history" && (

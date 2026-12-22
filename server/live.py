@@ -322,6 +322,7 @@ class Live:
         venue = VENUES[m.venue](self.http, m.symbol)
         cfg = Config(**self.engine.state["config"])
         cfg.strategies.pop("Meme momentum", None)
+        cfg.autoPick = False  # Historical selector is restricted to simulation.
         require(cfg.strategies, "Enable a non-speculative strategy")
         r = cfg.rules
         r.fee = r.maxFee = m.maxFee

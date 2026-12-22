@@ -1,0 +1,331 @@
+{
+  "coins": {
+    "ACT": {
+      "id": "act-i-the-ai-prophecy",
+      "name": "Act I The AI Prophecy",
+      "pair": "ACTUSD"
+    },
+    "AIXBT": {
+      "id": "aixbt",
+      "name": "aixbt",
+      "pair": "AIXBTUSD"
+    },
+    "ANIME": {
+      "id": "anime",
+      "name": "Animecoin",
+      "pair": "ANIMEUSD"
+    },
+    "AVAAI": {
+      "id": "ava-ai",
+      "name": "Ava AI",
+      "pair": "AVAAIUSD"
+    },
+    "BABYSHARK": {
+      "id": "baby-shark-universe",
+      "name": "Baby Shark Universe",
+      "pair": "BABYSHARKUSD"
+    },
+    "BANANAS31": {
+      "id": "banana-for-scale-2",
+      "name": "Banana For Scale",
+      "pair": "BANANAS31USD"
+    },
+    "BERT": {
+      "id": "bertram-the-pomeranian",
+      "name": "Bertram The Pomeranian",
+      "pair": "BERTUSD"
+    },
+    "BILLY": {
+      "id": "billion-dollar-cat-runes",
+      "name": "Billy (Bitcoin)",
+      "pair": "BILLYUSD"
+    },
+    "BODEN": {
+      "id": "jeo-boden",
+      "name": "Jeo Boden",
+      "pair": "BODENUSD"
+    },
+    "BONK": {
+      "id": "bonk",
+      "name": "Bonk",
+      "pair": "BONKUSD"
+    },
+    "CAT": {
+      "id": "simon-s-cat",
+      "name": "Simon's Cat",
+      "pair": "CATUSD"
+    },
+    "CHEEMS": {
+      "id": "cheems-token",
+      "name": "Cheems Token",
+      "pair": "CHEEMSUSD"
+    },
+    "CHILLHOUSE": {
+      "id": "chill-house",
+      "name": "Chill House",
+      "pair": "CHILLHOUSEUSD"
+    },
+    "COQ": {
+      "id": "coq-inu",
+      "name": "Coq Inu",
+      "pair": "COQUSD"
+    },
+    "DEGEN": {
+      "id": "degen-base",
+      "name": "Degen",
+      "pair": "DEGENUSD"
+    },
+    "DOG": {
+      "id": "dog-go-to-the-moon-rune",
+      "name": "Dog (Bitcoin)",
+      "pair": "DOGUSD"
+    },
+    "DOGE": {
+      "id": "dogecoin",
+      "name": "Dogecoin",
+      "pair": "XDGUSD"
+    },
+    "DOGS": {
+      "id": "dogs-2",
+      "name": "Dogs",
+      "pair": "DOGSUSD"
+    },
+    "FARTCOIN": {
+      "id": "fartcoin",
+      "name": "Fartcoin",
+      "pair": "FARTCOINUSD"
+    },
+    "FLOKI": {
+      "id": "floki",
+      "name": "FLOKI",
+      "pair": "FLOKIUSD"
+    },
+    "FWOG": {
+      "id": "fwog",
+      "name": "Fwog",
+      "pair": "FWOGUSD"
+    },
+    "GHST": {
+      "id": "aavegotchi",
+      "name": "Aavegotchi",
+      "pair": "GHSTUSD"
+    },
+    "GIB": {
+      "id": "_",
+      "name": "༼ つ ◕_◕ ༽つ",
+      "pair": "GIBUSD"
+    },
+    "GIGA": {
+      "id": "gigachad-2",
+      "name": "Gigachad",
+      "pair": "GIGAUSD"
+    },
+    "GOAT": {
+      "id": "goatseus-maximus",
+      "name": "Goatseus Maximus",
+      "pair": "GOATUSD"
+    },
+    "GRIFFAIN": {
+      "id": "griffain",
+      "name": "GRIFFAIN",
+      "pair": "GRIFFAINUSD"
+    },
+    "HPOS10I": {
+      "id": "harrypotterobamasonic10in",
+      "name": "HarryPotterObamaSonic10Inu (ETH)",
+      "pair": "HPOS10IUSD"
+    },
+    "LAPTOP": {
+      "id": "hunter-biden-s-laptop-3",
+      "name": "Hunter Biden's Laptop",
+      "pair": "LAPTOPUSD"
+    },
+    "LION": {
+      "id": "loaded-lions",
+      "name": "Loaded Lions",
+      "pair": "LIONUSD"
+    },
+    "LOFI": {
+      "id": "lofi-2",
+      "name": "LOFI",
+      "pair": "LOFIUSD"
+    },
+    "MELANIA": {
+      "id": "melania-meme",
+      "name": "Melania Meme",
+      "pair": "MELANIAUSD"
+    },
+    "MEME": {
+      "id": "memecoin-2",
+      "name": "Memecoin",
+      "pair": "MEMEUSD"
+    },
+    "MEW": {
+      "id": "cat-in-a-dogs-world",
+      "name": "cat in a dogs world",
+      "pair": "MEWUSD"
+    },
+    "MIM": {
+      "id": "magic-internet-money-runes",
+      "name": "MAGIC•INTERNET•MONEY (Bitcoin)",
+      "pair": "MIMUSD"
+    },
+    "MOG": {
+      "id": "mog-coin",
+      "name": "Mog Coin",
+      "pair": "MOGUSD"
+    },
+    "MOODENG": {
+      "id": "moo-deng",
+      "name": "Moo Deng",
+      "pair": "MOODENGUSD"
+    },
+    "MUBARAK": {
+      "id": "mubarak",
+      "name": "Mubarak",
+      "pair": "MUBARAKUSD"
+    },
+    "NEIRO": {
+      "id": "neiro-3",
+      "name": "Neiro",
+      "pair": "NEIROUSD"
+    },
+    "NOT": {
+      "id": "notcoin",
+      "name": "Notcoin",
+      "pair": "NOTUSD"
+    },
+    "NPC": {
+      "id": "non-playable-coin",
+      "name": "Non-Playable Coin",
+      "pair": "NPCUSD"
+    },
+    "PENGU": {
+      "id": "pudgy-penguins",
+      "name": "Pudgy Penguins",
+      "pair": "PENGUUSD"
+    },
+    "PEP": {
+      "id": "pepecoin-network",
+      "name": "Pepecoin",
+      "pair": "PEPUSD"
+    },
+    "PEPE": {
+      "id": "pepe",
+      "name": "Pepe",
+      "pair": "PEPEUSD"
+    },
+    "PEPECOIN": {
+      "id": "pepecoin-2",
+      "name": "PepeCoin",
+      "pair": "PEPECOINUSD"
+    },
+    "PNUT": {
+      "id": "peanut-the-squirrel",
+      "name": "Peanut the Squirrel",
+      "pair": "PNUTUSD"
+    },
+    "PONKE": {
+      "id": "ponke",
+      "name": "PONKE",
+      "pair": "PONKEUSD"
+    },
+    "POPCAT": {
+      "id": "popcat",
+      "name": "Popcat",
+      "pair": "POPCATUSD"
+    },
+    "PUPS": {
+      "id": "rune-pups",
+      "name": "Pups (Bitcoin)",
+      "pair": "PUPSUSD"
+    },
+    "REKT": {
+      "id": "rekt-4",
+      "name": "Rekt",
+      "pair": "REKTUSD"
+    },
+    "SAMO": {
+      "id": "samoyedcoin",
+      "name": "Samoyedcoin",
+      "pair": "SAMOUSD"
+    },
+    "SHIB": {
+      "id": "shiba-inu",
+      "name": "Shiba Inu",
+      "pair": "SHIBUSD"
+    },
+    "SIGMA": {
+      "id": "sigma",
+      "name": "Sigma",
+      "pair": "SIGMAUSD"
+    },
+    "SNEK": {
+      "id": "snek",
+      "name": "Snek",
+      "pair": "SNEKUSD"
+    },
+    "SPX": {
+      "id": "spx6900",
+      "name": "SPX6900",
+      "pair": "SPXUSD"
+    },
+    "TOSHI": {
+      "id": "toshi",
+      "name": "Toshi",
+      "pair": "TOSHIUSD"
+    },
+    "TRUMP": {
+      "id": "official-trump",
+      "name": "Official Trump",
+      "pair": "TRUMPUSD"
+    },
+    "TURBO": {
+      "id": "turbo",
+      "name": "Turbo",
+      "pair": "TURBOUSD"
+    },
+    "UFD": {
+      "id": "unicorn-fart-dust",
+      "name": "Unicorn Fart Dust",
+      "pair": "UFDUSD"
+    },
+    "USDUC": {
+      "id": "unstable-coin",
+      "name": "Unstable Coin",
+      "pair": "USDUCUSD"
+    },
+    "USELESS": {
+      "id": "useless-3",
+      "name": "Useless Coin",
+      "pair": "USELESSUSD"
+    },
+    "VINE": {
+      "id": "vine",
+      "name": "Vine",
+      "pair": "VINEUSD"
+    },
+    "WAR": {
+      "id": "war",
+      "name": "WAR [OLD]",
+      "pair": "WARUSD"
+    },
+    "WIF": {
+      "id": "dogwifcoin",
+      "name": "dogwifhat",
+      "pair": "WIFUSD"
+    },
+    "WOJAK": {
+      "id": "wojak-5",
+      "name": "wojak",
+      "pair": "WOJAKUSD"
+    },
+    "ZEREBRO": {
+      "id": "zerebro",
+      "name": "Zerebro",
+      "pair": "ZEREBROUSD"
+    }
+  },
+  "date": "2026-12-22",
+  "source": "CoinGecko meme-token and Kraken USD spot pairs"
+}

@@ -1,7 +1,7 @@
 from statistics import fmean, pstdev
 
 from .broker import account, exit_reason, fill, halt, mark, order
-from .quant import Config, assess
+from .quant import assess
 from .model import VERSIONS, opinion
 
 
@@ -90,7 +90,11 @@ def experiment(symbol, bars, balance, config, spread, research=False):
     }
     report["comparison"] = {
         k: replay(
-            symbol, bars, balance, Config(rules=config.rules, strategies={k: t}), spread
+            symbol,
+            bars,
+            balance,
+            config.model_copy(update={"strategies": {k: t}}),
+            spread,
         )["stats"]
         for k, t in config.strategies.items()
     }

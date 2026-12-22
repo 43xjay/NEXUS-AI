@@ -424,7 +424,7 @@ main {
 }
 .radarRow {
   display: grid;
-  grid-template-columns: 1fr 1.07fr 0.93fr 0.8fr;
+  grid-template-columns: 1.16fr 1.2fr 0.88fr minmax(25px, 0.68fr);
   align-items: center;
   font-size: 12px;
   width: 100%;
@@ -1708,7 +1708,20 @@ main > .secondary {
 }
 .radarRow > span:nth-child(2) {
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+}
+.radarRow .tinyPrice {
+  font-size: 10px;
+}
+.radarRow b {
+  white-space: nowrap;
+}
+.radarRow .spark {
+  min-width: 0;
+  max-width: 100%;
+}
+img.coin {
+  object-fit: cover;
 }
 .memeTab {
   color: #b9a6ff;
@@ -1803,5 +1816,92 @@ main > .secondary {
   .marketConfig .secondary {
     font-size: 11px;
     padding: 0 10px;
+  }
+}
+.scannerTabs button[aria-pressed="true"] {
+  background: #103329;
+  color: var(--green);
+  border-color: #21684e;
+}
+.scannerTabs a {
+  color: #a6c7f5;
+}
+.autoConfig {
+  border: 1px solid #253e47;
+  padding: 14px;
+  background: #0b1a21;
+  margin: 15px 0;
+  border-radius: 7px;
+}
+.autoConfig label {
+  color: var(--green);
+  font-weight: 600;
+}
+.autoConfig p {
+  margin: 8px 0;
+}
+.marketPicker input[type="search"] {
+  margin-top: 15px;
+  width: min(100%, 300px);
+}
+.coinGrid {
+  max-height: 320px;
+  overflow: auto;
+  grid-template-columns: repeat(auto-fill, minmax(153px, 1fr));
+}
+.coinGrid button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.longSymbol {
+  font-size: 10px;
+  gap: 4px !important;
+}
+.pickStats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 20px 0 8px;
+  gap: 15px;
+}
+.pickStats b {
+  display: block;
+  font: 500 19px "JetBrains Mono";
+  margin-top: 6px;
+}
+.picks p:last-child,
+.lab p:last-child {
+  margin-bottom: 0;
+}
+.marketTable {
+  max-height: 65vh;
+}
+.marketTable th {
+  position: sticky;
+  top: 0;
+  background: #141a24;
+  z-index: 1;
+}
+.lab .scroll,
+.picks .scroll {
+  margin-top: 16px;
+}
+.lab td:first-child {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 640px) {
+  .pickStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .scannerTabs .end,
+  .lab .end {
+    margin-left: 0;
+  }
+  .coinGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .coinGrid button {
+    font-size: 11px;
   }
 }

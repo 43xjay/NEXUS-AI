@@ -18,9 +18,10 @@ from fastapi.staticfiles import StaticFiles
 
 from .engine import Engine, pause
 from .model import frozen, monitor
+from .memes import Feed, Study
 from .live import AccountQuery, Authorization, Blocked, Live, Mandate, Recovery
-from .market import demo, discoveries, kraken, normalize, rpc, safety, ticker
-from .quant import STRATEGIES, SYMBOLS, Config, Field, Strict
+from .market import demo, discoveries, kraken, candles, rpc, safety, ticker
+from .quant import STRATEGIES, PAPER_MARKETS, Config, Field, Strict
 from .replay import experiment
 from .sizing import PublicSizing
 from .store import Store, log
@@ -72,50 +73,72 @@ def origin_ok(req):
 
 
 async def rest(e, client, sizing):
-    index = 0
+    active = {}
     delay = 1
     while True:
         try:
-            if index % 4 == 0:
-                data, stamp, e.latency = await kraken(
-                    client, "Ticker", {"pair": ",".join(s + "USD" for s in SYMBOLS)}
-                )
-                e.tick(ticker(data, stamp), int(time.time()))
-                if time.time() - sizing.attempt > (900 if sizing.updated else 60):
-                    await asyncio.sleep(1.1)
-                    try:
-                        await sizing.load_kraken()
-                    except Exception as ex:
-                        logger.warning(
-                            json.dumps(
-                                dict(
-                                    provider="Kraken products", error=type(ex).__name__
-                                )
-                            )
-                        )
-            else:
-                sym = list(SYMBOLS)[(index - index // 4 - 1) % len(SYMBOLS)]
-                data, stamp, _ = await kraken(
-                    client, "OHLC", dict(pair=sym + "USD", interval=1)
-                )
-                bars = normalize(
-                    next(v for k, v in data.items() if k != "last"), int(time.time())
-                )
-                changed = (
-                    bars
-                    if sym not in e.bars
-                    else [b for b in bars if b[0] >= e.bars[sym][-1][0]]
-                )
-                e.bars[sym] = bars
-                e.commit(e.state, [], {sym: changed})
-            index += 1
-            delay = 1.1
+            if not active or time.time() - sizing.attempt > 900:
+                active = await sizing.load_kraken()
+                await asyncio.sleep(1.1)
+            data, stamp, e.latency = await kraken(
+                client, "Ticker", {"pair": ",".join(active)}
+            )
+            e.tick(ticker(data, stamp, active), int(time.time()))
+            delay = 5
         except Exception as ex:
             logger.warning(json.dumps(dict(provider="Kraken", error=type(ex).__name__)))
+            active = {}
             e.failure("Kraken data unavailable · " + type(ex).__name__)
             delay = min(60, delay * 2)
-            if index % 4:
-                index += 1
+        await asyncio.sleep(delay)
+
+
+async def histories(e, client):
+    # Kraken meters OHLC per IP and pair. Batch distinct pairs and prioritize open risk.
+    last = {}
+    reset = set()
+    delay = 1
+    while True:
+        now = time.monotonic()
+        a = e.state["account"]
+        held = set(a["positions"]) | {o["symbol"] for o in a["pending"].values()}
+        due = [
+            sym
+            for sym in e.quotes
+            if now - last.get(sym, -100) >= (17 if sym in held else 30)
+        ]
+        due.sort(key=lambda sym: (sym not in held, last.get(sym, -100)))
+        batch = due[:3]
+        if not batch:
+            await asyncio.sleep(1)
+            continue
+        responses = await asyncio.gather(
+            *(
+                candles(client, sym, [] if sym in reset else e.bars.get(sym, []))
+                for sym in batch
+            ),
+            return_exceptions=True,
+        )
+        updates = {}
+        for sym, result in zip(batch, responses):
+            last[sym] = time.monotonic()
+            if isinstance(result, Exception):
+                reset.add(sym)
+                logger.warning(
+                    json.dumps(
+                        dict(
+                            provider="Kraken OHLC",
+                            symbol=sym,
+                            error=type(result).__name__,
+                        )
+                    )
+                )
+                continue
+            reset.discard(sym)
+            e.bars[sym], updates[sym] = result
+        if updates:
+            e.commit(e.state, [], updates)
+        delay = 1.1 if updates else min(30, delay * 2)
         await asyncio.sleep(delay)
 
 
@@ -132,7 +155,8 @@ async def stream(e):
                         dict(
                             method="subscribe",
                             params=dict(
-                                channel="ticker", symbol=[s + "/USD" for s in SYMBOLS]
+                                channel="ticker",
+                                symbol=[s + "/USD" for s in PAPER_MARKETS],
                             ),
                         )
                     )
@@ -224,6 +248,7 @@ async def lifespan(app):
         httpx.AsyncClient(timeout=6) as client,
         httpx.AsyncClient(timeout=5, trust_env=False) as private_client,
     ):
+        app.state.memes = Feed(client)
         app.state.live = Live(p, private_client)
         app.state.sizing = PublicSizing(client)
         jobs = [guard(engines["demo"], watch), guard(p, watch), app.state.live.run()]
@@ -231,8 +256,10 @@ async def lifespan(app):
             jobs.extend(
                 [
                     guard(p, rest, client, app.state.sizing),
+                    guard(p, histories, client),
                     guard(p, stream),
                     guard(p, dex, client),
+                    app.state.memes.worker(p),
                 ]
             )
         else:
@@ -370,12 +397,36 @@ async def health(response: Response):
     }
 
 
+@app.get("/api/memes")
+async def meme_page(page: int = 1):
+    if not 1 <= page <= 500:
+        raise HTTPException(422, "Invalid page")
+    if os.getenv("NEXUS_OFFLINE"):
+        raise HTTPException(503, "Offline · CoinGecko unavailable")
+    try:
+        return await app.state.memes.page(page)
+    except ValueError as ex:
+        raise HTTPException(503, str(ex))
+
+
+@app.post("/api/memes/test")
+async def meme_test(study: Study):
+    if app.state.live.running or os.getenv("NEXUS_OFFLINE"):
+        raise HTTPException(409, "Paper research unavailable")
+    try:
+        app.state.memes.command(engines["paper"], study, int(time.time()))
+    except ValueError as ex:
+        raise HTTPException(409, str(ex))
+    return {"ok": True}
+
+
 @app.get("/api/{mode}/state")
 async def snapshot(mode: Mode):
     return dict(
         **engines[mode].snapshot(),
         inbox=engines[mode].db.inbox(mode),
         auth=bool(password),
+        studyError=app.state.memes.error if mode == "paper" else None,
         desktop=bool(getattr(app.state, "desktop", None)),
         live=app.state.live.state(),
         strategies=STRATEGIES,
@@ -495,7 +546,7 @@ class Command(Strict):
     balance: float = Field(10000, ge=1, le=1e9)
     confirm: bool = False
     symbol: str = Field("", max_length=64)
-    symbols: list[str] = Field(default_factory=list, max_length=len(SYMBOLS))
+    symbols: list[str] = Field(default_factory=list, max_length=20)
     key: str = Field("", max_length=64)
     side: Literal["BUY", "SELL"] = "BUY"
     amount: float = Field(0, ge=0, le=1e9)
@@ -635,7 +686,7 @@ lock = asyncio.Lock()
 async def backtest(mode: Mode, b: Replay):
     validate_config(b.config)
     e = engines[mode]
-    series = [x[:] for x in e.bars.get(b.symbol, []) if x[0] + 60 <= time.time()]
+    series = [x[:] for x in e.settled(b.symbol) if x[0] + 60 <= time.time()]
     if lock.locked():
         raise HTTPException(409, "Lab is busy")
     async with lock:

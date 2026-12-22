@@ -6,10 +6,10 @@ test("local read-only signer never transmits the API secret", async ({
   const apiKey = randomBytes(42).toString("base64");
   const secret = randomBytes(64).toString("base64");
   const calls: string[] = [];
-  await page.route("**/api/paper/state", async (route) => {
-    const state = await (await route.fetch()).json();
-    await route.fulfill({ json: { ...state, desktop: true } });
-  });
+  const state = await (await page.request.get("/api/paper/state")).json();
+  await page.route("**/api/paper/state", (route) =>
+    route.fulfill({ json: { ...state, desktop: true } }),
+  );
   await page.route("**/api/desktop/kraken", async (route) => {
     const body = route.request().postDataJSON();
     calls.push(route.request().url());

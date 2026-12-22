@@ -7,7 +7,7 @@ from email.utils import parsedate_to_datetime
 
 from .broker import d
 from .live import ELIGIBLE, construct, minimum_entry, rounded, sizing_fraction
-from .market import kraken
+from .market import kraken, online_markets
 from .quant import Rules
 from .venues import Blocked, Coinbase, Kraken, require
 
@@ -64,11 +64,12 @@ class PublicSizing:
 
     async def load_kraken(self):
         self.attempt = time.time()
-        data, stamp, _ = await kraken(
-            self.client, "AssetPairs", {"pair": ",".join(s + "USD" for s in ELIGIBLE)}
-        )
+        data, stamp, _ = await kraken(self.client, "AssetPairs", {})
+        active = online_markets(data)
         products = {}
-        for spec in data.values():
+        for pair, spec in data.items():
+            if active.get(pair) not in ELIGIBLE:
+                continue
             sym = spec["wsname"].split("/")[0]
             sym = "BTC" if sym == "XBT" else sym
             v = Kraken(None, sym)
@@ -79,6 +80,7 @@ class PublicSizing:
             products[sym] = v
         self.pairs = products
         self.updated = stamp
+        return active
 
     async def get(self, path, params=None):
         await asyncio.sleep(max(0, self.next_request - time.monotonic()))

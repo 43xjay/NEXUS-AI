@@ -21,14 +21,28 @@ function CoinPicker({
   manual?: boolean;
 }) {
   const pending = Object.values(s.account.pending);
+  const [search, setSearch] = useState("");
+  const match = (sym: string) =>
+    (sym + " " + s.markets[sym])
+      .toLowerCase()
+      .includes(search.trim().toLowerCase());
   return (
     <div className="marketPicker">
+      {s.memeCoins.length > 10 && (
+        <input
+          type="search"
+          placeholder="Filter by name or symbol"
+          aria-label="Filter coins"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      )}
       {[false, true].map((meme) => (
         <div key={String(meme)}>
           <h3>{meme ? "Meme coins" : "Other spot markets"}</h3>
           <div className="coinGrid">
             {Object.keys(s.markets)
-              .filter((sym) => s.memeCoins.includes(sym) === meme)
+              .filter((sym) => match(sym) && s.memeCoins.includes(sym) === meme)
               .map((sym) => {
                 const active = selected.includes(sym);
                 const held = s.account.positions[sym];
@@ -93,11 +107,25 @@ export function Markets({
           {cfg.markets.length} of {markets.length} coins
         </span>
       </div>
-      <p>
-        Qualifying coins can enter together, ranked by score. Removing a coin
-        stops new automatic buys. Existing positions keep their exits while the
-        bot is running.
-      </p>
+      <div className="autoConfig">
+        <label>
+          <input
+            type="checkbox"
+            checked={cfg.autoPick}
+            onChange={(e) => edit({ ...cfg, autoPick: e.target.checked })}
+          />
+          Auto-pick
+        </label>
+        <p>
+          {cfg.autoPick
+            ? "Rank setups by estimated return after spread, fees and slippage. Require at least 8 similar periods and over 0.10% after an uncertainty deduction. Automatic positions expire after at most 15 minutes."
+            : "Rank qualifying setups by strategy score. Automatic entries are still enabled for selected coins."}
+        </p>
+        <small>
+          Pause to save changes. Removing a coin blocks new automatic buys and
+          keeps exits active while the bot runs. Estimates can be wrong.
+        </small>
+      </div>
       <div className="flex wrap">
         {presets.map(([label, symbols]) => (
           <button

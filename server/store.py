@@ -110,7 +110,8 @@ class Store:
                     text("DELETE FROM candles WHERE ts<:t"),
                     dict(t=int(time.time()) - 86400 * 30),
                 )
-        self.seq += 1
+        if rows or not bars:
+            self.seq += 1
 
     def inbox(self, mode, before=None):
         # Server-assigned cursor prevents a delayed acknowledgement swallowing newer alerts.

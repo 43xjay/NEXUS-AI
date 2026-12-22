@@ -16,14 +16,13 @@ test("view-only access and reconciliation cannot dispatch orders", async ({
     status: "Dispatching",
     maxFee: "0.5",
   };
-  await page.route("**/api/paper/state", async (route) => {
-    const res = await route.fetch();
-    const state = await res.json();
-    state.live.recovery.Coinbase = true;
-    state.live.orders = [row];
-    state.live.unresolved = [row];
-    await route.fulfill({ json: state });
-  });
+  const state = await (await page.request.get("/api/paper/state")).json();
+  state.live.recovery.Coinbase = true;
+  state.live.orders = [row];
+  state.live.unresolved = [row];
+  await page.route("**/api/paper/state", (route) =>
+    route.fulfill({ json: state }),
+  );
   await page.route("**/api/live/**", async (route) => {
     const action = route.request().url().split("/").pop()!;
     calls.push(action);
@@ -71,28 +70,28 @@ test("live avatar uses only the selected session decision", async ({
     calls.push(route.request().url());
     await route.abort();
   });
-  await page.route("**/api/paper/state", async (route) => {
-    const state = await (await route.fetch()).json();
-    Object.assign(state, { fresh: true, emergency: false, error: null });
-    const sample = await (await page.request.get("/api/demo/state")).json();
-    state.quotes = sample.quotes;
-    state.signals = sample.signals;
-    Object.assign(state.signals.DOT, {
-      decision: "BUY",
-      reason: "Paper fixture",
-    });
-    state.live.running = true;
-    state.live.session = {
-      venue: "Kraken",
-      symbol: "DOT",
-      decision: "SELL",
-      reason: "Stop trigger",
-      base: "1",
-      cash: "33",
-      until: state.time + 60,
-    };
-    await route.fulfill({ json: state });
+  const state = await (await page.request.get("/api/paper/state")).json();
+  Object.assign(state, { fresh: true, emergency: false, error: null });
+  const sample = await (await page.request.get("/api/demo/state")).json();
+  state.quotes = sample.quotes;
+  state.signals = sample.signals;
+  Object.assign(state.signals.DOT, {
+    decision: "BUY",
+    reason: "Paper fixture",
   });
+  state.live.running = true;
+  state.live.session = {
+    venue: "Kraken",
+    symbol: "DOT",
+    decision: "SELL",
+    reason: "Stop trigger",
+    base: "1",
+    cash: "33",
+    until: state.time + 60,
+  };
+  await page.route("**/api/paper/state", (route) =>
+    route.fulfill({ json: state }),
+  );
   await page.goto("/");
   await page.getByText(/LIVE SESSION ACTIVE/).click();
   await expect(page.locator(".thought")).toContainText(

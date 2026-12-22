@@ -4,7 +4,7 @@ import re
 import time
 from email.utils import parsedate_to_datetime
 
-from .quant import SYMBOLS
+from .quant import CATALOG, PAPER_MARKETS, SYMBOLS
 
 PAIRS = {
     "XXBTZUSD": "BTC",
@@ -43,30 +43,83 @@ def normalize(rows, now):
     return bars
 
 
-def ticker(data, stamp):
+def online_markets(pairs):
+    """Build a provider-key -> symbol mapping only for current online spot pairs."""
+    result = {}
+    for pair, info in pairs.items():
+        base, _, quote = info.get("wsname", "").partition("/")
+        sym = {"XDG": "DOGE", "XBT": "BTC"}.get(base, base)
+        if (
+            sym in PAPER_MARKETS
+            and quote == "USD"
+            and info.get("status") == "online"
+            and info.get("aclass_base") == "currency"
+            and info.get("quote") == "ZUSD"
+            and (sym not in CATALOG or CATALOG[sym]["pair"] == pair)
+        ):
+            result[pair] = sym
+    if not {"BTC", "ETH", "SOL"} <= set(result.values()):
+        raise ValueError("Incomplete product metadata")
+    return result
+
+
+def ticker(data, stamp, active=None):
     quotes = {}
     for pair, x in data.items():
-        sym = PAIRS.get(pair, pair.removesuffix("USD"))
-        last = number(x["c"][0])
-        quotes[sym] = dict(
-            symbol=sym,
-            name=SYMBOLS[sym],
-            time=stamp,
-            source="Kraken",
-            price=last,
-            ask=number(x["a"][0]),
-            bid=number(x["b"][0]),
-            askSize=number(x["a"][2], True),
-            bidSize=number(x["b"][2], True),
-            volume=number(x["v"][1]) * number(x["p"][1]),
-            change=(last / number(x["o"]) - 1) * 100,
-            trades=int(x["t"][1]),
+        sym = (
+            active.get(pair)
+            if active is not None
+            else PAIRS.get(pair, pair.removesuffix("USD"))
         )
-        if quotes[sym]["bid"] > quotes[sym]["ask"]:
-            raise ValueError("Crossed book")
-    if quotes.keys() != SYMBOLS.keys():
+        if sym not in PAPER_MARKETS:
+            continue
+        try:
+            last = number(x["c"][0])
+            quote = dict(
+                symbol=sym,
+                name=PAPER_MARKETS[sym],
+                time=stamp,
+                source="Kraken",
+                price=last,
+                ask=number(x["a"][0]),
+                bid=number(x["b"][0]),
+                askSize=number(x["a"][2], True),
+                bidSize=number(x["b"][2], True),
+                volume=number(x["v"][1]) * number(x["p"][1]),
+                change=(last / number(x["o"]) - 1) * 100,
+                trades=int(number(x["t"][1])),
+            )
+            if quote["bid"] > quote["ask"]:
+                raise ValueError("Crossed book")
+            quotes[sym] = quote
+        except (ValueError, TypeError, KeyError, IndexError, OverflowError):
+            if active is None:
+                raise
+            # Never synthesize liquidity. The engine separately requires all held books.
+    required = SYMBOLS.keys() if active is None else {"BTC", "ETH", "SOL"}
+    if not required <= quotes.keys():
         raise ValueError("Incomplete feed")
     return quotes
+
+
+async def candles(client, sym, prior):
+    params = dict(pair=sym + "USD", interval=1)
+    if len(prior) >= 2 and 0 <= time.time() - prior[-1][0] < 3600:
+        params["since"] = prior[-2][0] - 60
+    data, _, _ = await kraken(client, "OHLC", params)
+    key, series = next((k, v) for k, v in data.items() if k != "last")
+    if PAIRS.get(key, key.removesuffix("USD")) != sym:
+        raise ValueError("Unexpected candle pair")
+    changed = normalize(series, int(time.time()))
+    if prior and changed[-1][0] < prior[-1][0]:
+        raise ValueError("Regressing candle timestamp")
+    if "since" in params:
+        if changed[0][0] > prior[-1][0]:
+            raise ValueError("Missing finalized candle")
+        return ([bar for bar in prior if bar[0] < changed[0][0]] + changed)[
+            -720:
+        ], changed
+    return changed[-720:], changed[-720:]
 
 
 async def kraken(client, path, params):

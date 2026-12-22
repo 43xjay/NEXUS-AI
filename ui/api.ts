@@ -1,5 +1,6 @@
 export type Mode = "paper" | "demo";
 export type Config = {
+  autoPick: boolean;
   markets: string[];
   rules: Record<string, number>;
   strategies: Record<string, number>;
@@ -39,6 +40,14 @@ export type Token = {
   liquidityChange?: number;
 };
 export type Signal = {
+  edge?: {
+    adjusted: number | null;
+    minutes: number;
+    cost: number;
+    gross: number | null;
+    net: number | null;
+    samples: number;
+  };
   decision: string;
   strategy: string;
   reason: string;
@@ -104,7 +113,25 @@ export type Inbox = {
   unread: number;
   more: boolean;
 };
+export type Study = {
+  id: string;
+  name: string;
+  symbol: string;
+  requested: number;
+  time: number;
+  status: string;
+  price?: string;
+  entry?: string;
+  net?: string;
+  pnl?: string;
+  amount: string;
+  cost: number;
+  minutes: number;
+};
 export type State = {
+  studies?: Record<string, Study>;
+  studyResults: Study[];
+  studyError: string | null;
   markets: Record<string, string>;
   memeCoins: string[];
   desktop: boolean;
@@ -185,7 +212,14 @@ export const money = (v: number | string | null | undefined, small = false) =>
     : Number(v).toLocaleString("en-US", {
         style: "currency",
         currency: "USD",
-        maximumFractionDigits: small && +v < 1 ? 10 : small && +v < 10 ? 5 : 2,
+        maximumFractionDigits:
+          small && +v < 0.00000001
+            ? 16
+            : small && +v < 1
+              ? 10
+              : small && +v < 10
+                ? 5
+                : 2,
       });
 export const short = (v: number | null | undefined) =>
   v == null

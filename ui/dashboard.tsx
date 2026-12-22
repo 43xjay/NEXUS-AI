@@ -154,11 +154,18 @@ export function RadarPanel({ s, sym, select, go }: Props) {
             key={q.symbol}
             className={"radarRow " + (sym === q.symbol ? "selected" : "")}
           >
-            <b>
+            <b className={q.symbol.length > 5 ? "longSymbol" : ""}>
               <Coin sym={q.symbol} />
               {q.symbol}
             </b>
-            <span>{money(q.price, true)}</span>
+            <span
+              className={q.price < 0.001 ? "tinyPrice" : ""}
+              title={money(q.price, true)}
+            >
+              {q.price < 0.00000001
+                ? "$" + q.price.toExponential(3)
+                : money(q.price, true)}
+            </span>
             <span className={tone(q.change)}>{pct(q.change)}</span>
             <Spark down={q.change < 0} values={s.spark[q.symbol] || []} />
           </button>
@@ -214,6 +221,15 @@ export function Decision({ s, sym, go }: Props) {
       <div className="heading">
         <Cpu className="purple" />
         AI decision
+        {s.config.autoPick && (
+          <button
+            className="memeTab"
+            title="See Auto-pick ranking"
+            onClick={() => go("Market scanner")}
+          >
+            Auto-pick
+          </button>
+        )}
         <button
           className="icon end"
           title="Inspect decision"

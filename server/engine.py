@@ -2,7 +2,8 @@ import time
 from copy import deepcopy
 
 from . import broker
-from .quant import MEMES, SYMBOLS, Config, assess, saved_config
+from .quant import PAPER_MEMES, PAPER_MARKETS, SYMBOLS, Config, assess, saved_config
+from .selection import priority
 from .store import initial, log
 
 
@@ -12,6 +13,10 @@ def pause(state, rows, message, emergency=False):
         o.update(status="Canceled")
         rows.append(("order", o, None))
     state["account"]["pending"].clear()
+    for study in state.get("studies", {}).values():
+        study.update(status="Canceled")
+        rows.append(("study", study, None))
+    state.pop("studies", None)
     log(rows, "Emergency" if emergency else "Paused", message)
 
 
@@ -19,6 +24,7 @@ class Engine:
     def __init__(self, db, mode):
         self.db = db
         self.mode = mode
+        self.markets = dict(SYMBOLS if mode == "demo" else PAPER_MARKETS)
         self.quotes = {}
         self.bars = {}
         self.ticks = {}
@@ -37,6 +43,8 @@ class Engine:
         rows = []
         if not self.state:
             self.state = initial(10000, int(time.time()))
+            if mode == "paper":
+                self.state["config"].update(markets=list(self.markets), autoPick=True)
             rows.append(("deposit", dict(deposit="10000"), None))
             log(rows, "System", "Virtual account initialized")
         else:
@@ -132,6 +140,8 @@ class Engine:
         elif action == "config":
             if st["running"] or a["pending"] or not cmd.config:
                 raise ValueError("Pause before changing limits")
+            if not set(cmd.config.markets) <= self.markets.keys():
+                raise ValueError("Unsupported market for this mode")
             rows.append(("version", dict(time=now, config=st["config"]), None))
             st["config"] = cmd.config.model_dump()
             log(rows, "System", "Configuration version saved")
@@ -139,7 +149,7 @@ class Engine:
             key = cmd.symbol
             if key in st["watch"]:
                 st["watch"].remove(key)
-            elif key in SYMBOLS or any(t["address"] == key for t in self.tokens):
+            elif key in self.markets or any(t["address"] == key for t in self.tokens):
                 st["watch"].append(key)
             else:
                 raise ValueError("Unknown market")
@@ -173,7 +183,7 @@ class Engine:
                         or cmd.limit is not None
                         or cmd.symbol
                         or len(set(cmd.symbols)) != len(cmd.symbols)
-                        or not set(cmd.symbols) <= SYMBOLS.keys()
+                        or not set(cmd.symbols) <= self.markets.keys()
                     ):
                         raise ValueError("Confirm a basket of distinct spot markets")
                     # Work on the same transactional copy. Nothing is queued if
@@ -204,10 +214,16 @@ class Engine:
             self.lastScan.clear()
             self.signals = self.scan(cmd.config, now)
 
+    def settled(self, sym):
+        # Kraken always returns the in-progress candle last. Even if a minute
+        # boundary has passed, wait until the provider confirms the final OHLC.
+        bars = self.bars.get(sym, [])
+        return bars[:-1] if self.mode == "paper" else bars
+
     def scan(self, cfg, now):
         signals = {}
         for sym, q in self.quotes.items():
-            s = assess(q, self.bars.get(sym, []), cfg, now)
+            s = assess(q, self.settled(sym), cfg, now)
             if sym not in cfg.markets and s["decision"] != "REJECT":
                 s.update(
                     decision="HOLD",
@@ -249,6 +265,12 @@ class Engine:
         log(rows, "Order", side + " approved · awaiting next quote", sym)
 
     def tick(self, quotes, now):
+        account = self.state["account"]
+        required = set(account["positions"]) | {
+            o["symbol"] for o in account["pending"].values()
+        }
+        if not quotes or not required <= quotes.keys():
+            return self.failure("Missing quote for an active market")
         if any(not -2 <= now - q["time"] <= 20 for q in quotes.values()):
             return self.failure("Stale quotes")
         if (
@@ -318,7 +340,11 @@ class Engine:
                 break
         if st["running"] and (reason := broker.halt(a, m, r)):
             pause(st, rows, reason)
-        for sym, s in sorted(self.signals.items(), key=lambda x: -x[1]["score"]):
+        # Process held positions first. Pending exits never release buying capacity.
+        for sym, s in sorted(
+            self.signals.items(),
+            key=lambda item: (item[0] not in a["positions"], priority(item)),
+        ):
             p = a["positions"].get(sym)
             if p:
                 reason = broker.exit_reason(p, r, now)
@@ -385,8 +411,11 @@ class Engine:
             mode=self.mode,
             time=now,
             metrics=broker.marks(a, self.quotes),
-            markets=SYMBOLS,
-            memeCoins=sorted(MEMES),
+            markets=self.markets,
+            memeCoins=sorted(PAPER_MEMES.intersection(self.markets)),
+            studyResults=hist(self.mode, "study_result", 10, a["id"])
+            if self.mode == "paper"
+            else [],
             quotes=self.quotes,
             signals=self.signals,
             tokens=self.tokens,

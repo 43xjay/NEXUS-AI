@@ -1,8 +1,12 @@
 """Closed-bar indicators and long-only signal proposals. All rates in % unless marked bps."""
 
+import json
+from pathlib import Path
 from statistics import fmean, pstdev
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from .selection import select
 
 SYMBOLS = dict(
     SOL="Solana",
@@ -29,6 +33,12 @@ SYMBOLS.update(
 )
 MEMES = frozenset(("DOGE", "SHIB", "PEPE", "BONK", "WIF", "FLOKI", "PENGU"))
 
+CATALOG = json.loads(
+    Path(__file__).with_name("meme_catalog.json").read_text(encoding="utf-8")
+)["coins"]
+PAPER_MARKETS = {**SYMBOLS, **{k: v["name"] for k, v in CATALOG.items()}}
+PAPER_MEMES = MEMES.union(CATALOG)
+
 STRATEGIES = [
     "Momentum",
     "Breakout",
@@ -47,7 +57,7 @@ class Rules(Strict):
     allocation: float = Field(4, gt=0, le=20)
     exposure: float = Field(20, gt=0, le=80)
     slots: int = Field(5, ge=1, le=20)
-    memeSlots: int = Field(2, ge=0, le=len(MEMES))
+    memeSlots: int = Field(2, ge=0, le=20)
     memeExposure: float = Field(6, ge=0, le=20)
     daily: float = Field(3, gt=0, le=20)
     drawdown: float = Field(8, gt=0, le=40)
@@ -72,15 +82,19 @@ class Rules(Strict):
 
 class Config(Strict):
     markets: list[str] = Field(
-        default_factory=lambda: list(SYMBOLS), max_length=len(SYMBOLS)
+        default_factory=lambda: list(SYMBOLS), max_length=len(PAPER_MARKETS)
     )
+    autoPick: bool = False
     rules: Rules = Rules()
     strategies: dict[str, int] = dict.fromkeys(STRATEGIES[:5], 60)
 
     @field_validator("markets")
     @classmethod
     def allowed_markets(cls, symbols):
-        if len(set(symbols)) != len(symbols) or not set(symbols) <= SYMBOLS.keys():
+        if (
+            len(set(symbols)) != len(symbols)
+            or not set(symbols) <= PAPER_MARKETS.keys()
+        ):
             raise ValueError("Select unique supported markets")
         return symbols
 
@@ -157,7 +171,7 @@ def assess(q, bars, cfg, now):
     depth = min(q["askSize"], q["bidSize"]) * q["price"]
     checks = {
         "Approved spot pair": q["source"] in ("Kraken", "Demo", "Replay", "Coinbase")
-        and q["symbol"] in SYMBOLS,
+        and q["symbol"] in (SYMBOLS if q["source"] == "Demo" else PAPER_MARKETS),
         "Fresh quote": -2 <= now - q["time"] <= 20,
         "Continuous history": len(closed) >= r.history
         and now - closed[-1][0] < 150
@@ -223,7 +237,7 @@ def assess(q, bars, cfg, now):
         "Volume anomaly": 2.5 < rv < 10 and m > 0.2 and f["close"] > f["vwap"],
         "Trend following": trend > 0.12 and f["hist"] > 0 and m > 0,
         "Mean reversion": z < -1.8 and f["rsi"] < 32 and f["regime"] == "Sideways",
-        "Meme momentum": q["symbol"] in MEMES
+        "Meme momentum": q["symbol"] in PAPER_MEMES
         and m > 1
         and rv > 2
         and q["trades"] > 5000,
@@ -251,5 +265,7 @@ def assess(q, bars, cfg, now):
                 decision="BUY",
                 reason=f"10m {m:+.2f}% · volume {rv:.2f}× · RSI {f['rsi']:.0f}",
             )
+            if cfg.autoPick:
+                select(out, closed, r)
             break
     return out

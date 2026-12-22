@@ -4,7 +4,7 @@ from decimal import ROUND_DOWN
 from decimal import Decimal as D
 from uuid import uuid4
 
-from .quant import MEMES
+from .quant import PAPER_MEMES as MEMES
 
 
 def d(n):
@@ -86,7 +86,7 @@ def exit_reason(p, r, now):
         return "Take profit"
     if price <= d(p["peak"]) * (1 - d(r.trail) / 100):
         return "Trailing stop"
-    if now - p["time"] >= r.expiry * 60:
+    if now - p["time"] >= min(r.expiry, p.get("horizon", r.expiry)) * 60:
         return "Position expired"
 
 
@@ -96,6 +96,7 @@ def order(symbol, side, amount, signal, now, limit=None, key=None):
         symbol=symbol,
         side=side,
         amount=str(amount),
+        **({"edge": signal["edge"]} if side == "BUY" and "edge" in signal else {}),
         strategy=signal["strategy"],
         reason=signal["reason"],
         time=now,
@@ -207,6 +208,7 @@ def fill(a, m, q, s, o, r, now):
             peak=str(price),
             time=now,
             strategy=o["strategy"],
+            **({"horizon": o["edge"]["minutes"]} if "edge" in o else {}),
         )
     else:
         p = a["positions"][sym]

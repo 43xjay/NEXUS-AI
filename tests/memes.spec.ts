@@ -1,0 +1,85 @@
+import { test, expect } from "@playwright/test";
+
+test("paper market selection, Auto-pick persistence and global research isolation", async ({
+  page,
+}) => {
+  const state = async () => (await page.request.get("/api/paper/state")).json();
+  const original = await state();
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const nav = async (name: string) =>
+    page.locator('nav [title="' + name + '"]').click();
+  const command = async (action: string, payload = {}) => {
+    const response = await page.request.post("/api/paper/command", {
+      headers: { "X-Nexus": "1" },
+      data: { action, ...payload },
+    });
+    expect(response.ok(), await response.text()).toBeTruthy();
+  };
+  try {
+    await page.goto("/");
+    await nav("Strategies");
+    const pick = page.getByLabel("Auto-pick", { exact: true });
+    await expect(pick).toBeChecked();
+    await expect(page.locator(".coinGrid button")).toHaveCount(
+      Object.keys(original.markets).length,
+    );
+    expect(original.memeCoins.length).toBeGreaterThan(50);
+    await page.getByLabel("Filter coins").fill("fartcoin");
+    await expect(page.locator(".coinGrid button")).toHaveCount(1);
+    await page.getByRole("button", { name: "Meme coins only" }).click();
+    await pick.uncheck();
+    await page.getByText("Save configuration").click();
+    await expect(page.getByText(/Saved at/)).toBeVisible();
+    await nav("Dashboard");
+    await nav("Strategies");
+    await expect(pick).not.toBeChecked();
+    expect((await state()).config.markets).toEqual(original.memeCoins);
+    await pick.check();
+    await page.getByText("Save configuration").click();
+    await expect(page.getByText(/Saved at/)).toBeVisible();
+    expect((await state()).config.autoPick).toBe(true);
+    await page.setViewportSize({ width: 360, height: 780 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(360);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await nav("Market scanner");
+    await expect(page.locator(".picks")).toContainText("Auto-pick");
+    await page.getByText("Global meme lab").click();
+    await expect(page.getByRole("alert")).toContainText("Offline");
+    await page.route("**/api/memes?page=*", (route) =>
+      route.fulfill({
+        json: {
+          time: original.time,
+          more: false,
+          items: [
+            {
+              id: "unrelated",
+              name: "Unrelated",
+              symbol: "DOGE",
+              time: original.time,
+              price: 1e-7,
+              change: -2,
+              volume: 200000,
+              kraken: null,
+            },
+          ],
+        },
+      }),
+    );
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByText("unrelated", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Simulate", exact: true }),
+    ).toBeDisabled();
+    await expect(page.getByRole("button", { name: "DOGE/USD" })).toHaveCount(0);
+    await page.setViewportSize({ width: 360, height: 780 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(360);
+    expect(errors).toEqual([]);
+  } finally {
+    await command("config", { config: original.config });
+  }
+});

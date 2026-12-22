@@ -40,7 +40,20 @@ import {
   ColorType,
 } from "lightweight-charts";
 import { Orbit, Maximize2, Minimize2, AudioLines } from "lucide-react";
+const thumbnails = import.meta.glob<string>("./coins/*.{png,jpg,webp}", {
+  eager: true,
+  import: "default",
+  query: "?url",
+});
 export function Coin({ sym, size = 26 }: { sym: string; size?: number }) {
+  const image =
+    thumbnails["./coins/" + sym + ".png"] ??
+    thumbnails["./coins/" + sym + ".jpg"] ??
+    thumbnails["./coins/" + sym + ".webp"];
+  if (image)
+    return (
+      <img src={image} width={size} height={size} className="coin" alt="" />
+    );
   const C = icons[sym];
   return C ? (
     <span className={"coin " + sym} style={{ width: size, height: size }}>
