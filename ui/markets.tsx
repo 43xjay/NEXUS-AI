@@ -1,0 +1,245 @@
+import { useState } from "react";
+import { Check, Layers3, ShoppingBasket } from "lucide-react";
+import { money, type Config, type Props, type State } from "./api";
+import { Coin } from "./visual";
+
+function toggle(selected: string[], symbol: string) {
+  return selected.includes(symbol)
+    ? selected.filter((x) => x !== symbol)
+    : [...selected, symbol];
+}
+
+function CoinPicker({
+  s,
+  selected,
+  change,
+  manual = false,
+}: {
+  s: State;
+  selected: string[];
+  change: (symbols: string[]) => void;
+  manual?: boolean;
+}) {
+  const pending = Object.values(s.account.pending);
+  return (
+    <div className="marketPicker">
+      {[false, true].map((meme) => (
+        <div key={String(meme)}>
+          <h3>{meme ? "Meme coins" : "Other spot markets"}</h3>
+          <div className="coinGrid">
+            {Object.keys(s.markets)
+              .filter((sym) => s.memeCoins.includes(sym) === meme)
+              .map((sym) => {
+                const active = selected.includes(sym);
+                const held = s.account.positions[sym];
+                const queued = pending.some((o) => o.symbol === sym);
+                const status = held
+                  ? "Held"
+                  : queued
+                    ? "Pending"
+                    : !s.quotes[sym]
+                      ? "Waiting"
+                      : null;
+                return (
+                  <button
+                    type="button"
+                    key={sym}
+                    aria-label={sym}
+                    aria-pressed={active}
+                    title={s.markets[sym]}
+                    disabled={manual && !!status && !active}
+                    onClick={() => change(toggle(selected, sym))}
+                  >
+                    <Coin sym={sym} size={21} />
+                    {sym}
+                    {manual && status ? (
+                      <small className="end">{status}</small>
+                    ) : active ? (
+                      <Check className="end" size={15} />
+                    ) : null}
+                  </button>
+                );
+              })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function Markets({
+  s,
+  cfg,
+  edit,
+}: {
+  s: State;
+  cfg: Config;
+  edit: (c: Config) => void;
+}) {
+  const markets = Object.keys(s.markets);
+  const choose = (markets: string[]) => edit({ ...cfg, markets });
+  const presets: [string, string[]][] = [
+    ["All coins", markets],
+    ["Meme coins only", s.memeCoins],
+    ["Exclude memes", markets.filter((sym) => !s.memeCoins.includes(sym))],
+    ["Clear", []],
+  ];
+  return (
+    <div className="marketConfig">
+      <div className="flex wrap">
+        <Layers3 className="blue" size={17} />
+        <b>Automatic trading</b>
+        <span className="green">
+          {cfg.markets.length} of {markets.length} coins
+        </span>
+      </div>
+      <p>
+        Qualifying coins can enter together, ranked by score. Removing a coin
+        stops new automatic buys. Existing positions keep their exits while the
+        bot is running.
+      </p>
+      <div className="flex wrap">
+        {presets.map(([label, symbols]) => (
+          <button
+            key={label}
+            type="button"
+            className="secondary"
+            onClick={() => choose(symbols)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <CoinPicker s={s} selected={cfg.markets} change={choose} />
+      <p>
+        Up to {cfg.rules.slots} positions · {cfg.rules.exposure}% total
+        exposure. Meme coins share {cfg.rules.memeSlots} of those slots and up
+        to {cfg.rules.memeExposure}% of equity. Adjust in Risk management.
+      </p>
+      {(!cfg.markets.length || !Object.keys(cfg.strategies).length) && (
+        <p className="amber">
+          Automatic entries are off. Manual simulation remains available.
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function Basket({ s, cmd, go }: Props) {
+  const [selected, change] = useState<string[]>([]),
+    [amount, setAmount] = useState(""),
+    [busy, wait] = useState(false);
+  const rules = s.config.rules;
+  const pending = Object.values(s.account.pending)
+    .filter((o) => o.side === "BUY")
+    .map((o) => o.symbol);
+  const held = Object.keys(s.account.positions);
+  const used = [...held, ...pending];
+  const free = Math.max(0, rules.slots - used.length);
+  const memes = selected.filter((x) => s.memeCoins.includes(x));
+  const memeFree = Math.max(
+    0,
+    Math.min(
+      free,
+      rules.memeSlots - used.filter((x) => s.memeCoins.includes(x)).length,
+    ),
+  );
+  const problem = !s.running
+    ? "Start the bot to submit simulated orders."
+    : !s.fresh
+      ? "Waiting for fresh quotes."
+      : selected.some((x) => used.includes(x))
+        ? "Remove held or pending coins."
+        : selected.length < 2
+          ? "Select at least two coins."
+          : selected.length > free
+            ? "Not enough open slots."
+            : memes.length > memeFree
+              ? "Meme position limit reached."
+              : "";
+  const mode = s.mode === "paper" ? "paper" : "demo";
+  return (
+    <details className="panel basket">
+      <summary>
+        <ShoppingBasket size={18} className="green" />
+        Buy multiple coins{" "}
+        <small>
+          {mode} · {free} slots free · {memeFree} for memes
+        </small>
+      </summary>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (
+            problem ||
+            busy ||
+            !confirm(
+              "Queue " +
+                mode +
+                " buys for " +
+                selected.join(", ") +
+                " at " +
+                (amount ? money(amount) : "the allowed risk size") +
+                " per coin? Fills can differ or fail.",
+            )
+          )
+            return;
+          wait(true);
+          try {
+            if (
+              await cmd("basket", {
+                symbols: selected,
+                amount: Number(amount),
+                confirm: true,
+              })
+            ) {
+              change([]);
+              setAmount("");
+              go("Positions");
+            }
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        <p>
+          These are manual simulated market orders. All coins must pass risk
+          checks before any order is queued. Each fills independently on a later
+          quote.
+        </p>
+        <CoinPicker s={s} selected={selected} change={change} manual />
+        <div className="flex wrap">
+          <label>
+            USD per coin
+            <input
+              type="number"
+              step="0.01"
+              min="0.01"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="Risk sized"
+            />
+          </label>
+          <button className="primary" disabled={!!problem || busy}>
+            Queue {selected.length} {mode} buys
+          </button>
+          {selected.length > 0 && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => change([])}
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <p role="status">
+          {problem ||
+            (amount
+              ? money(+amount * selected.length) + " total before fees"
+              : "Each coin uses its remaining risk allowance.")}
+        </p>
+      </form>
+    </details>
+  );
+}

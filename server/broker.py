@@ -4,6 +4,8 @@ from decimal import ROUND_DOWN
 from decimal import Decimal as D
 from uuid import uuid4
 
+from .quant import MEMES
+
 
 def d(n):
     return D(str(n))
@@ -34,14 +36,18 @@ def account(balance, now):
 
 
 def marks(a, quotes):
-    value = cost = D(0)
+    value = cost = meme_value = D(0)
     for sym, p in a["positions"].items():
-        value += d(p["qty"]) * d(quotes[sym]["bid"] if sym in quotes else p["mark"])
+        marked = d(p["qty"]) * d(quotes[sym]["bid"] if sym in quotes else p["mark"])
+        value += marked
+        if sym in MEMES:
+            meme_value += marked
         cost += d(p["basis"])
     equity = d(a["cash"]) + value
     return dict(
         equity=str(equity),
         deployed=str(value),
+        memeDeployed=str(meme_value),
         unrealized=str(value - cost),
         daily=str(100 * (equity / d(a["open"]) - 1)),
         total=str(100 * (equity / d(a["start"]) - 1)),
@@ -98,7 +104,7 @@ def order(symbol, side, amount, signal, now, limit=None, key=None):
     )
 
 
-def validate(a, m, q, s, o, r, now):
+def validate(a, m, q, s, o, r, now, *, reserve=False):
     sym = o["symbol"]
     if not -2 <= now - q["time"] <= 20 or not s["checks"]["Fresh quote"]:
         raise ValueError("Stale quote")
@@ -119,23 +125,47 @@ def validate(a, m, q, s, o, r, now):
         raise ValueError("Already held")
     if now < a["cooldowns"].get(sym, 0):
         raise ValueError("Cooldown")
-    if len(a["positions"]) >= r.slots:
+    # A pending sell still consumes its position. A buy must not count its
+    # own reservation a second time when it is rechecked on the next quote.
+    buys = [
+        order
+        for key, order in a["pending"].items()
+        if key != o["id"] and order["side"] == "BUY"
+    ]
+    if len(a["positions"]) + len(buys) >= r.slots:
         raise ValueError("Position limit")
+    held = sum((d(p["reserved"]) for p in buys), D(0))
     eq = d(m["equity"])
     fraction = d(r.fee) / 100
     cap = min(
         eq * d(r.allocation) / 100,
-        eq * d(r.exposure) / 100 - d(m["deployed"]),
-        d(a["cash"]) / (1 + fraction),
+        eq * d(r.exposure) / 100 - d(m["deployed"]) - held,
+        d(a["cash"]) / (1 + fraction) - held,
         eq
         * d(r.risk)
         / (d(r.stop) + 2 * d(r.fee) + d(s["spread"]) + 2 * d(r.slippage)),
     )
+    if sym in MEMES:
+        meme_buys = [p for p in buys if p["symbol"] in MEMES]
+        if len(MEMES.intersection(a["positions"])) + len(meme_buys) >= r.memeSlots:
+            raise ValueError("Meme position limit")
+        room = (
+            eq * d(r.memeExposure) / 100
+            - d(m["memeDeployed"])
+            - sum(d(p["reserved"]) for p in meme_buys)
+        )
+        if room < d(".01") or d(o["amount"]) > room:
+            raise ValueError("Meme exposure limit")
+        cap = min(cap, room)
+    if "reserved" in o:
+        cap = min(cap, d(o["reserved"]))
     amount = d(o["amount"]) or cap
     if amount > cap or amount < d(".01"):
         raise ValueError("Cash, allocation, exposure or risk limit")
     if d(r.target) <= 2 * (d(r.fee) + d(r.slippage)) + d(s["spread"]):
         raise ValueError("Target below cost ceiling")
+    if reserve:
+        o["reserved"] = str(amount)
     return amount / (d(q["ask"]) * (1 + d(r.slippage) / 100))
 
 

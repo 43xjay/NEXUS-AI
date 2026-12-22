@@ -1684,3 +1684,124 @@ main > .secondary {
 .access input:focus-visible {
   outline: 2px solid var(--green);
 }
+.coinLetter {
+  background: #233554;
+  border: 1px solid #93baff80;
+  font-weight: 800;
+  color: #cfe4ff;
+}
+.coinLetter.FLOKI {
+  background: #753519;
+  color: #ffcd99;
+}
+.coinLetter.PENGU {
+  background: #20496c;
+  color: #c3edff;
+}
+.coinLetter.WIF {
+  background: #65375d;
+  color: #ffc2e5;
+}
+.coinLetter.BONK {
+  background: #613d14;
+  color: #ffe191;
+}
+.radarRow > span:nth-child(2) {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.memeTab {
+  color: #b9a6ff;
+  background: #201e34;
+  border: 1px solid #373151;
+  font-size: 11px;
+  font-weight: 550;
+  border-radius: 5px;
+  padding: 4px 8px;
+}
+.memeTab[aria-pressed="true"] {
+  background: #b9a6ff;
+  color: #141527;
+}
+.marketPicker h3 {
+  margin: 20px 0 10px;
+  color: #a7b3c5;
+  font-size: 12px;
+  font-weight: 550;
+}
+.coinGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 8px;
+}
+.coinGrid button {
+  gap: 8px;
+  padding: 10px;
+  justify-content: flex-start;
+  background: #0a0d13;
+  border-radius: 6px;
+  border: 1px solid #2c3341;
+  font-size: 12px;
+}
+.coinGrid button[aria-pressed="true"] {
+  border-color: #247357;
+  background: #0e2522;
+}
+.coinGrid button svg.end {
+  color: var(--green);
+}
+.marketConfig {
+  padding: 18px 0 10px;
+  border-block: 1px solid var(--line);
+  margin: 16px 0;
+}
+.basket {
+  margin: 0;
+  padding: 14px 18px;
+}
+.basket summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+.basket summary:after {
+  content: "+";
+  margin-left: auto;
+  font-size: 18px;
+  color: var(--green);
+}
+.basket[open] summary:after {
+  content: "−";
+}
+.basket .marketPicker {
+  margin-bottom: 18px;
+}
+.basket form input {
+  width: 112px;
+}
+.basket p:last-child {
+  margin-bottom: 2px;
+}
+@media (max-width: 520px) {
+  .coinGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .coinGrid button {
+    padding: 9px 6px;
+    gap: 4px;
+  }
+  .coinGrid small {
+    font-size: 10px;
+  }
+  .basket summary small {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .marketConfig .secondary {
+    font-size: 11px;
+    padding: 0 10px;
+  }
+}

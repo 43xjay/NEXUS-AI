@@ -205,7 +205,9 @@ class Store:
 def initial(balance, now):
     return dict(
         account=account(balance, now),
-        config=Config().model_dump(),
+        config=Config(
+            strategies={**Config().strategies, "Meme momentum": 70}
+        ).model_dump(),
         running=False,
         emergency=False,
         watch=[],

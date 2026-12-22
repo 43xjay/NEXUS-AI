@@ -56,6 +56,15 @@ Windows users can run the same command in PowerShell with Docker Desktop using L
 5. Emergency stop disarms both ledgers and the live session. It cancels pending simulated orders. It does not liquidate positions. Unlock each simulation separately. The confirmed Close all flow in Positions applies to that simulated account only. A live fill already sent may still settle. Verify the venue directly.
 6. Backtesting uses the selected feed's closed bars, separate capital and a chosen configuration version. Inspect periods, comparisons and CSV trades. Short samples cannot establish profitability. For real-money support see [SECURITY.md](SECURITY.md). This release has **no verified funded trading path**.
 
+## Multiple coins and meme coins
+
+New simulation accounts scan 18 USD markets. Choose **Strategies** while paused, select coins individually or use **All coins**, **Meme coins only** or **Exclude memes**, save, then start the bot. Automatic buys use the selection. Positions already held keep their exit rules while running. Older local accounts retain their previous 12 markets until you change the selection. Use **Memes** on the dashboard to filter the radar without changing trading settings.
+
+- **Risk management** defaults to five positions and 20% combined exposure. Up to two positions and 6% of equity may be in meme coins, within those overall limits. Zero meme slots blocks all new meme buys. Pending buys reserve capacity. Positions awaiting sale still count.
+- DOGE, SHIB, PEPE, BONK, WIF, FLOKI and PENGU are simulated using Kraken spot data in Paper. SUI is not classed as a meme coin. Any selected coin can qualify under ordinary strategies. Meme momentum additionally requires a meme pair, a ten-minute rise above 1%, relative volume above 2× and more than 5,000 trades in 24 hours. New accounts use a minimum score of 70 for that strategy. The replay window lacks a full day's trade count, so Meme momentum cannot fire in historical replay. The D1 model only covers DOGE.
+- **Market scanner → Buy multiple coins** submits manual simulated market buys while the engine is running. Choose two or more coins and enter USD per coin or leave the field blank for risk sizing. A manual order does not require an automatic strategy signal. Every leg must pass the risk checks to queue. Actual simulated fills depend on the following quote for each coin. Check **Positions** for pending, rejected and partial orders. A close request can leave a position open if liquidity falls or a check fails.
+- The new markets do not expand the real-money allowlist. Hosted execution is paper or demo only. Solana discovery remains observation only.
+
 ## Exchanges and alerts
 
 - Open **Live trading → Order size calculator** to compare Coinbase Advanced Trade and Kraken spot using public prices. Choose a pair and enter a hypothetical balance. This action never reads your account. It uses your saved Paper risk settings, including the fee ceiling. Check the UTC timestamps and refresh the estimates as prices change. A green result covers sizing checks only.

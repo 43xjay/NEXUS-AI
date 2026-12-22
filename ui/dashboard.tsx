@@ -95,18 +95,42 @@ export function Overview({ s, go }: Props) {
   );
 }
 export function RadarPanel({ s, sym, select, go }: Props) {
-  const [sort, set] = useState(false);
-  let coins = Object.values(s.quotes).sort((a, b) =>
-    sort
-      ? b.change - a.change
-      : "BTC ETH SOL XRP DOGE ADA AVAX LINK SUI DOT LTC UNI".indexOf(a.symbol) -
-        "BTC ETH SOL XRP DOGE ADA AVAX LINK SUI DOT LTC UNI".indexOf(b.symbol),
-  );
+  const [sort, set] = useState(false),
+    [memes, showMemes] = useState(false);
+  const rank = (sym: string) =>
+    [
+      "BTC",
+      "ETH",
+      "SOL",
+      "XRP",
+      "DOGE",
+      "ADA",
+      "AVAX",
+      "LINK",
+      "SUI",
+      "DOT",
+      "LTC",
+      "UNI",
+      ...s.memeCoins,
+    ].indexOf(sym);
+  let coins = Object.values(s.quotes)
+    .filter((q) => !memes || s.memeCoins.includes(q.symbol))
+    .sort((a, b) =>
+      sort ? b.change - a.change : rank(a.symbol) - rank(b.symbol),
+    );
   return (
     <section className="panel radar">
       <div className="heading">
         <Radar className="green" />
         Market radar
+        <button
+          className="memeTab"
+          aria-label="Show meme coins only"
+          aria-pressed={memes}
+          onClick={() => showMemes(!memes)}
+        >
+          Memes
+        </button>
         <button
           className="end icon"
           title="Market scanner"

@@ -1,5 +1,6 @@
 export type Mode = "paper" | "demo";
 export type Config = {
+  markets: string[];
   rules: Record<string, number>;
   strategies: Record<string, number>;
 };
@@ -66,6 +67,7 @@ export type Order = {
   symbol: string;
   side: string;
   amount: string;
+  reserved?: string;
   strategy: string;
   time: number;
   status: string;
@@ -103,6 +105,8 @@ export type Inbox = {
   more: boolean;
 };
 export type State = {
+  markets: Record<string, string>;
+  memeCoins: string[];
   desktop: boolean;
   inbox: Inbox;
   live: LiveState;

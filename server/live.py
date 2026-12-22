@@ -12,11 +12,12 @@ from uuid import uuid4
 from pydantic import Field
 
 from .broker import d, exit_reason
-from .quant import SYMBOLS, Config, Strict, assess
+from .quant import Config, Strict, assess
 from .store import log
 from .venues import Blocked, Coinbase, Kraken, order_id, require
 
-ELIGIBLE = [s for s in SYMBOLS if s not in ("DOGE", "SUI")]
+# Paper market additions must never grant a new venue permission.
+ELIGIBLE = ["SOL", "BTC", "ETH", "XRP", "ADA", "AVAX", "LINK", "DOT", "LTC", "UNI"]
 VENUES = {"Kraken": Kraken, "Coinbase": Coinbase}
 FINAL = {"Filled", "Canceled"}
 

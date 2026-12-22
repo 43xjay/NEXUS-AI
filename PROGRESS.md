@@ -37,3 +37,9 @@ Resolved the supplied X recording, reviewed frames at 0–20s and the detailed 7
 - Published the reviewed source snapshot to main at d0a096f. Render reported this deployment live on the existing free Docker service. Verified HTTP 200 for the homepage, four compiled assets and GET and HEAD /health. Both worker health and market freshness were true at the check. The portfolio and research endpoints rejected unsigned requests with HTTP 401.
 - Desktop and mobile Chromium checks found the sign-in form at 1320 and 375 pixels without overflow. Reran the production build, 71 server tests, nine Chromium workflows and npm production audit successfully. The authenticated production session remains untested. The operator can retrieve NEXUS_PASSWORD in the service's Environment panel. Never share the password or exchange keys.
 - The hosted service is simulation only. Monitor data availability separately from uptime. Free storage remains ephemeral, so preserve any needed results before restarting or redeploying.
+
+## Multi-coin and meme simulation
+
+- Expanded Kraken and Demo to 18 USD pairs. Verified AssetPairs, Ticker and candle history for all 18. Added automatic coin selection, seven meme markets, scanner baskets, nested position and capital limits, reservations and micro-price display.
+- 80 backend and ten Chromium tests passed, including simultaneous automatic SOL, PEPE and SHIB entries, manual baskets, exit monitoring, duplicate prevention, adverse liquidity, risk limits and restart. Production build and npm production audit passed. Independent paper test on public quotes completed four buys and four exits in a temporary account. See REPORT.md for an earlier incomplete exit. Real routing was never activated.
+- Verify the public build, health and fresh quotes after deploying. The authenticated remote account and native Windows are outside this test run.

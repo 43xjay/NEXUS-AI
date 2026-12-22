@@ -487,6 +487,7 @@ class Command(Strict):
         "config",
         "watch",
         "order",
+        "basket",
         "cancel",
         "close",
     ]
@@ -494,6 +495,7 @@ class Command(Strict):
     balance: float = Field(10000, ge=1, le=1e9)
     confirm: bool = False
     symbol: str = Field("", max_length=64)
+    symbols: list[str] = Field(default_factory=list, max_length=len(SYMBOLS))
     key: str = Field("", max_length=64)
     side: Literal["BUY", "SELL"] = "BUY"
     amount: float = Field(0, ge=0, le=1e9)

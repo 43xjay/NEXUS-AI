@@ -2,7 +2,7 @@ import time
 from copy import deepcopy
 
 from . import broker
-from .quant import SYMBOLS, Config, assess
+from .quant import MEMES, SYMBOLS, Config, assess, saved_config
 from .store import initial, log
 
 
@@ -40,6 +40,7 @@ class Engine:
             rows.append(("deposit", dict(deposit="10000"), None))
             log(rows, "System", "Virtual account initialized")
         else:
+            self.state["config"] = saved_config(self.state["config"])
             pause(self.state, rows, "Restarted · execution disarmed")
             if not db.reconcile(mode, self.state["account"]):
                 self.healthy = False
@@ -114,7 +115,11 @@ class Engine:
             if reason:
                 raise ValueError(reason)
             st.update(running=True)
-            log(rows, "System", "Autonomous strategies started")
+            log(
+                rows,
+                "System",
+                f"Started · {len(st['config']['markets'])} automatic markets · {st['config']['rules']['slots']} position limit",
+            )
         elif action == "reset":
             if st["running"] or a["pending"] or not cmd.confirm:
                 raise ValueError("Pause and confirm reset")
@@ -160,17 +165,57 @@ class Engine:
             else:
                 if not st["running"] or st["emergency"]:
                     raise ValueError("Start paper engine first")
-                self.queue(
-                    st, rows, cmd.symbol, cmd.side, cmd.amount, now, cmd.limit, cmd.key
-                )
+                if action == "basket":
+                    if (
+                        not cmd.confirm
+                        or len(cmd.symbols) < 2
+                        or cmd.side != "BUY"
+                        or cmd.limit is not None
+                        or cmd.symbol
+                        or len(set(cmd.symbols)) != len(cmd.symbols)
+                        or not set(cmd.symbols) <= SYMBOLS.keys()
+                    ):
+                        raise ValueError("Confirm a basket of distinct spot markets")
+                    # Work on the same transactional copy. Nothing is queued if
+                    # any leg is rejected. Fills still require individual quotes.
+                    for sym in cmd.symbols:
+                        try:
+                            self.queue(st, rows, sym, "BUY", cmd.amount, now)
+                        except ValueError as ex:
+                            raise ValueError(f"{sym} · {ex}") from ex
+                    rows.append(
+                        ("basket", dict(time=now, symbols=cmd.symbols), cmd.key)
+                    )
+                else:
+                    self.queue(
+                        st,
+                        rows,
+                        cmd.symbol,
+                        cmd.side,
+                        cmd.amount,
+                        now,
+                        cmd.limit,
+                        cmd.key,
+                    )
         self.commit(st, rows)
         if action in ("config", "start", "stop", "reset"):
             self.epoch += 1
         if action == "config" and self.quotes:
-            self.signals = {
-                sym: assess(q, self.bars.get(sym, []), cmd.config, now)
-                for sym, q in self.quotes.items()
-            }
+            self.lastScan.clear()
+            self.signals = self.scan(cmd.config, now)
+
+    def scan(self, cfg, now):
+        signals = {}
+        for sym, q in self.quotes.items():
+            s = assess(q, self.bars.get(sym, []), cfg, now)
+            if sym not in cfg.markets and s["decision"] != "REJECT":
+                s.update(
+                    decision="HOLD",
+                    strategy="Market selection",
+                    reason="Automatic entries disabled for this coin",
+                )
+            signals[sym] = s
+        return signals
 
     def queue(
         self, st, rows, sym, side, amount, now, limit=None, key=None, signal=None
@@ -197,6 +242,7 @@ class Engine:
             o,
             Config(**st["config"]).rules,
             now,
+            reserve=True,
         )
         a["pending"][o["id"]] = o
         rows.append(("order", deepcopy(o), o["id"]))
@@ -227,9 +273,7 @@ class Engine:
         self.quotes = quotes
         self.error = None
         m = broker.mark(a, quotes, now)
-        self.signals = {
-            s: assess(q, self.bars.get(s, []), cfg, now) for s, q in quotes.items()
-        }
+        self.signals = self.scan(cfg, now)
         rows.append(("quotes", quotes, None))
         if not self.healthy:
             return
@@ -293,7 +337,13 @@ class Engine:
             if changed:
                 self.lastScan[sym] = fingerprint
                 rows.append(("signal", dict(symbol=sym, **s), None))
-            if st["running"] and s["decision"] in ("BUY", "SELL") and (changed or p):
+            pending = any(o["symbol"] == sym for o in a["pending"].values())
+            if (
+                st["running"]
+                and not pending
+                and s["decision"] in ("BUY", "SELL")
+                and (changed or p)
+            ):
                 try:
                     self.queue(st, rows, sym, s["decision"], 0, now, signal=s)
                 except ValueError as e:
@@ -335,6 +385,8 @@ class Engine:
             mode=self.mode,
             time=now,
             metrics=broker.marks(a, self.quotes),
+            markets=SYMBOLS,
+            memeCoins=sorted(MEMES),
             quotes=self.quotes,
             signals=self.signals,
             tokens=self.tokens,
@@ -349,6 +401,9 @@ class Engine:
             events=hist(self.mode, "event"),
             trades=hist(self.mode, "execution", 500, a["id"]),
             orders=hist(self.mode, "order", 100, a["id"]),
-            versions=hist(self.mode, "version", 10),
+            versions=[
+                {**v, "config": saved_config(v["config"])}
+                for v in hist(self.mode, "version", 10)
+            ],
             curve=hist(self.mode, "equity", 1440, a["id"])[::-1],
         )

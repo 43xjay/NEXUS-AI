@@ -2,7 +2,32 @@
 
 from statistics import fmean, pstdev
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+SYMBOLS = dict(
+    SOL="Solana",
+    BTC="Bitcoin",
+    ETH="Ethereum",
+    XRP="XRP",
+    DOGE="Dogecoin",
+    ADA="Cardano",
+    AVAX="Avalanche",
+    LINK="Chainlink",
+    DOT="Polkadot",
+    LTC="Litecoin",
+    UNI="Uniswap",
+    SUI="Sui",
+)
+LEGACY_MARKETS = tuple(SYMBOLS)
+SYMBOLS.update(
+    SHIB="Shiba Inu",
+    PEPE="Pepe",
+    BONK="Bonk",
+    WIF="dogwifhat",
+    FLOKI="Floki",
+    PENGU="Pudgy Penguins",
+)
+MEMES = frozenset(("DOGE", "SHIB", "PEPE", "BONK", "WIF", "FLOKI", "PENGU"))
 
 STRATEGIES = [
     "Momentum",
@@ -22,6 +47,8 @@ class Rules(Strict):
     allocation: float = Field(4, gt=0, le=20)
     exposure: float = Field(20, gt=0, le=80)
     slots: int = Field(5, ge=1, le=20)
+    memeSlots: int = Field(2, ge=0, le=len(MEMES))
+    memeExposure: float = Field(6, ge=0, le=20)
     daily: float = Field(3, gt=0, le=20)
     drawdown: float = Field(8, gt=0, le=40)
     lossLimit: int = Field(3, ge=1, le=20)
@@ -44,8 +71,23 @@ class Rules(Strict):
 
 
 class Config(Strict):
+    markets: list[str] = Field(
+        default_factory=lambda: list(SYMBOLS), max_length=len(SYMBOLS)
+    )
     rules: Rules = Rules()
     strategies: dict[str, int] = dict.fromkeys(STRATEGIES[:5], 60)
+
+    @field_validator("markets")
+    @classmethod
+    def allowed_markets(cls, symbols):
+        if len(set(symbols)) != len(symbols) or not set(symbols) <= SYMBOLS.keys():
+            raise ValueError("Select unique supported markets")
+        return symbols
+
+
+def saved_config(raw):
+    # An upgrade must never expand a stored operator selection.
+    return Config(**{"markets": list(LEGACY_MARKETS), **raw}).model_dump()
 
 
 def ema(xs, period):
@@ -181,7 +223,7 @@ def assess(q, bars, cfg, now):
         "Volume anomaly": 2.5 < rv < 10 and m > 0.2 and f["close"] > f["vwap"],
         "Trend following": trend > 0.12 and f["hist"] > 0 and m > 0,
         "Mean reversion": z < -1.8 and f["rsi"] < 32 and f["regime"] == "Sideways",
-        "Meme momentum": q["symbol"] in ("DOGE", "SUI")
+        "Meme momentum": q["symbol"] in MEMES
         and m > 1
         and rv > 2
         and q["trades"] > 5000,
@@ -191,7 +233,9 @@ def assess(q, bars, cfg, now):
         reason="No enabled entry meets its threshold",
         strategy="Strategy scan",
     )
-    for name, minimum in cfg.strategies.items():
+    # Prefer the dedicated setup when it qualifies alongside a generic breakout.
+    for name in sorted(cfg.strategies, key=lambda k: k != "Meme momentum"):
+        minimum = cfg.strategies[name]
         strength = round(min(100, -z * 30)) if name == "Mean reversion" else score
         if signals[name] and strength >= minimum:
             move = (
@@ -209,19 +253,3 @@ def assess(q, bars, cfg, now):
             )
             break
     return out
-
-
-SYMBOLS = dict(
-    SOL="Solana",
-    BTC="Bitcoin",
-    ETH="Ethereum",
-    XRP="XRP",
-    DOGE="Dogecoin",
-    ADA="Cardano",
-    AVAX="Avalanche",
-    LINK="Chainlink",
-    DOT="Polkadot",
-    LTC="Litecoin",
-    UNI="Uniswap",
-    SUI="Sui",
-)

@@ -24,6 +24,7 @@ import {
   type Config,
   type State,
 } from "./api";
+import { Basket, Markets } from "./markets";
 import { ModelLab } from "./models";
 import { Coin, Spark } from "./visual";
 import {
@@ -38,6 +39,8 @@ const ruleNames: Record<string, string> = {
   allocation: "Max position %",
   exposure: "Total exposure %",
   slots: "Position limit",
+  memeSlots: "Meme position limit",
+  memeExposure: "Meme exposure %",
   daily: "Daily loss %",
   drawdown: "Drawdown %",
   lossLimit: "Consecutive losses",
@@ -114,6 +117,7 @@ function Scanner(p: Props) {
   const { s, select, go } = p,
     [query, search] = useState(""),
     [only, filter] = useState(false),
+    [memes, showMemes] = useState(false),
     [zoom, set] = useState(1),
     [token, inspect] = useState<Token>(),
     [min, score] = useState(0);
@@ -122,6 +126,7 @@ function Scanner(p: Props) {
     .filter(
       (q) =>
         (matches(q.name) || matches(q.symbol)) &&
+        (!memes || s.memeCoins.includes(q.symbol)) &&
         (!only || s.watch.includes(q.symbol)) &&
         s.signals[q.symbol].score >= min,
     )
@@ -155,6 +160,14 @@ function Scanner(p: Props) {
           Watchlist
         </label>
         <label>
+          <input
+            type="checkbox"
+            checked={memes}
+            onChange={() => showMemes(!memes)}
+          />
+          Meme coins
+        </label>
+        <label>
           Min spot score{" "}
           <input
             type="number"
@@ -179,6 +192,7 @@ function Scanner(p: Props) {
           <ZoomIn />
         </button>
       </div>
+      <Basket key={s.mode} {...p} />
       <Card title="Opportunity radar">
         <div className="bubbles">
           {list.map((q, i) => {
@@ -261,7 +275,7 @@ function Scanner(p: Props) {
           </table>
         </div>
       </Card>
-      {s.mode === "paper" && (
+      {s.mode === "paper" && !memes && (
         <Card title={"Solana discovery · " + s.dex}>
           <p>
             DEX Screener profiles • observation only. Pool age is distinct from
@@ -469,7 +483,11 @@ function Explorer(p: Props) {
             ...Object.fromEntries(
               Object.entries(a.features).map(([k, v]) => [
                 k,
-                typeof v === "number" ? v.toFixed(5) : v,
+                typeof v === "number"
+                  ? Math.abs(v) < 0.001 && v !== 0
+                    ? v.toPrecision(5)
+                    : v.toFixed(5)
+                  : v,
               ]),
             ),
           }}
@@ -513,6 +531,7 @@ function Orders(p: Props) {
         {Object.values(s.account.pending).map((o) => (
           <div className="log" key={o.id}>
             {o.side} {o.symbol} · {o.limit || "Market"}
+            {o.reserved && " · " + money(o.reserved) + " reserved before fees"}
             <button
               className="secondary"
               onClick={() => cmd("cancel", { key: o.id })}
@@ -580,6 +599,7 @@ function Configure({ p, risk }: { p: Props; risk: boolean }) {
               set("Saved at " + clock(Date.now() / 1000) + " UTC");
           }}
         >
+          {!risk && <Markets s={s} cfg={cfg} edit={edit} />}
           {risk ? (
             <div className="inputs">
               {Object.entries(cfg.rules).map(([k, v]) => (
@@ -755,7 +775,9 @@ function Lab({ s, sym, select }: Props) {
         <p>
           Uses up to 719 closed bars, previous volume for simulated liquidity
           and the next open for fills. No live promotion. Ratios are per minute.
-          Open positions remain marked.
+          Open positions remain marked. Single-coin replays ignore the automatic
+          market selection. Meme momentum needs a 24-hour trade count
+          unavailable in these candles and cannot trigger in replay.
         </p>
         <Balance value={balance} set={set} />
         <div className="flex wrap actions">
@@ -1114,6 +1136,7 @@ export function Pages(p: Props & { page: string }) {
                 Realized: money(a.realized),
                 Unrealized: money(m.unrealized),
                 Fees: money(a.fees),
+                "Meme holdings": money(m.memeDeployed),
                 "Total return": pct(m.total),
                 "Daily return": pct(m.daily),
                 "Max drawdown": pct(a.maxDD),
@@ -1125,7 +1148,11 @@ export function Pages(p: Props & { page: string }) {
         </>
       )}
       {["Strategies", "Risk management"].includes(page) && (
-        <Configure p={p} risk={page === "Risk management"} />
+        <Configure
+          key={page + s.mode}
+          p={p}
+          risk={page === "Risk management"}
+        />
       )}
       {page === "Backtesting" && <Lab {...p} />}
       {page === "Model lab" && <ModelLab {...p} />}

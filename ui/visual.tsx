@@ -10,6 +10,8 @@ import DOT from "@web3icons/react/icons/tokens/TokenDOT";
 import LTC from "@web3icons/react/icons/tokens/TokenLTC";
 import UNI from "@web3icons/react/icons/tokens/TokenUNI";
 import SUI from "@web3icons/react/icons/tokens/TokenSUI";
+import PEPE from "@web3icons/react/icons/tokens/TokenPEPE";
+import SHIB from "@web3icons/react/icons/tokens/TokenSHIB";
 const icons: Record<string, typeof SOL> = {
   SOL,
   BTC,
@@ -23,6 +25,8 @@ const icons: Record<string, typeof SOL> = {
   LTC,
   UNI,
   SUI,
+  PEPE,
+  SHIB,
 };
 import { useEffect, useRef, useState, useId } from "react";
 import { type Props, api, type Mode, tone, pct, color } from "./api";
@@ -46,7 +50,12 @@ export function Coin({ sym, size = 26 }: { sym: string; size?: number }) {
       />
     </span>
   ) : (
-    <span className="coin">{sym[0]}</span>
+    <span
+      className={"coin coinLetter " + sym}
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.5) }}
+    >
+      {sym[0]}
+    </span>
   );
 }
 export function Spark({
@@ -128,14 +137,29 @@ export function Core({
 }: Props & { liveFocus?: boolean }) {
   const [big, expand] = useState(false);
   const focus = s.focusSymbol ?? sym;
-  const network =
-    liveFocus && !nodes.some(([name]) => name === focus)
-      ? nodes.map((node): typeof node =>
-          node[0] === "SOL"
-            ? [focus, node[1], node[2], node[3], "#4ef3d2"]
-            : node,
-        )
-      : nodes;
+  const priority = liveFocus
+    ? [focus]
+    : Array.from(
+        new Set([
+          sym,
+          ...Object.keys(s.account.positions),
+          ...Object.values(s.account.pending).map((o) => o.symbol),
+          focus,
+        ]),
+      );
+  const visible = priority.slice(0, nodes.length);
+  const extras = visible.filter(
+    (symbol) => !nodes.some(([name]) => name === symbol),
+  );
+  const network = nodes.map((node, i): typeof node => {
+    const swap = liveFocus
+      ? node[0] === "SOL"
+      : !visible.includes(node[0]) &&
+        nodes.slice(i).filter(([n]) => !visible.includes(n)).length <=
+          extras.length;
+    const name = swap ? extras.shift() : undefined;
+    return name ? [name, node[1], node[2], node[3], node[4]] : node;
+  });
   const current = s.live.session;
   const decision = (name: string) =>
     liveFocus
@@ -446,7 +470,15 @@ export function Chart({ s, sym }: Props) {
           }),
         );
         const precision =
-          data.at(-1)!.close < 1 ? 6 : data.at(-1)!.close < 20 ? 4 : 2;
+          data.at(-1)!.close < 0.001
+            ? 9
+            : data.at(-1)!.close < 0.1
+              ? 7
+              : data.at(-1)!.close < 1
+                ? 6
+                : data.at(-1)!.close < 20
+                  ? 4
+                  : 2;
         series.applyOptions({
           priceFormat: { type: "price", precision, minMove: 10 ** -precision },
         });
