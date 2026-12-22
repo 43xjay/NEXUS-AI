@@ -18,7 +18,15 @@ test("paper market selection, Auto-pick persistence and global research isolatio
   };
   try {
     await page.goto("/");
+    await expect(
+      page.getByRole("region", { name: "Coin selection" }),
+    ).toContainText("Bot chooses");
     await nav("Strategies");
+    await expect(
+      page.getByRole("button", { name: "Bot chooses" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".coinGrid")).toHaveCount(0);
+    await page.getByRole("button", { name: "Custom list" }).click();
     const pick = page.getByLabel("Auto-pick", { exact: true });
     await expect(pick).toBeChecked();
     await expect(page.locator(".coinGrid button")).toHaveCount(
@@ -44,7 +52,20 @@ test("paper market selection, Auto-pick persistence and global research isolatio
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(360);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await nav("Market scanner");
+    await nav("Dashboard");
+    await page.getByRole("button", { name: "Let bot choose" }).click();
+    const choice = page.getByRole("region", { name: "Coin selection" });
+    await expect(choice).toContainText("Bot chooses");
+    await expect(choice).toContainText(
+      "All " + Object.keys(original.markets).length + " markets",
+    );
+    await page.reload();
+    await expect(choice).toContainText("Bot chooses");
+    const saved = await state();
+    expect(saved.running).toBe(false);
+    expect(saved.config.markets).toEqual(original.memeCoins);
+    expect(saved.config.rules).toEqual(original.config.rules);
+    await choice.getByText("View scan").click();
     await expect(page.locator(".picks")).toContainText("Auto-pick");
     await page.getByText("Global meme lab").click();
     await expect(page.getByRole("alert")).toContainText("Offline");

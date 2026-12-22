@@ -104,47 +104,88 @@ export function Markets({
         <Layers3 className="blue" size={17} />
         <b>Automatic trading</b>
         <span className="green">
-          {cfg.markets.length} of {markets.length} coins
+          {cfg.botChooses
+            ? "All " + markets.length + " markets"
+            : cfg.markets.length + " of " + markets.length + " coins"}
         </span>
       </div>
+      <div
+        className="flex wrap scannerTabs scopeTabs"
+        role="group"
+        aria-label="Coin selection"
+      >
+        <button
+          type="button"
+          className="secondary"
+          aria-pressed={cfg.botChooses}
+          onClick={() => edit({ ...cfg, botChooses: true, autoPick: true })}
+        >
+          Bot chooses
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          aria-pressed={!cfg.botChooses}
+          onClick={() => edit({ ...cfg, botChooses: false })}
+        >
+          Custom list
+        </button>
+      </div>
       <div className="autoConfig">
-        <label>
-          <input
-            type="checkbox"
-            checked={cfg.autoPick}
-            onChange={(e) => edit({ ...cfg, autoPick: e.target.checked })}
-          />
-          Auto-pick
-        </label>
+        {cfg.botChooses ? (
+          <>
+            <strong className="green">Automatic coin selection</strong>
+            <p>
+              The bot compares every supported{" "}
+              {s.mode === "paper" ? "Kraken USD" : "demo"} market, including{" "}
+              {s.memeCoins.length} meme coins. It can choose several coins or
+              wait. Your custom list stays saved.
+            </p>
+          </>
+        ) : (
+          <label>
+            <input
+              type="checkbox"
+              checked={cfg.autoPick}
+              onChange={(e) => edit({ ...cfg, autoPick: e.target.checked })}
+            />
+            Auto-pick
+          </label>
+        )}
         <p>
           {cfg.autoPick
             ? "Rank setups by estimated return after spread, fees and slippage. Require at least 8 similar periods and over 0.10% after an uncertainty deduction. Automatic positions expire after at most 15 minutes."
             : "Rank qualifying setups by strategy score. Automatic entries are still enabled for selected coins."}
         </p>
         <small>
-          Pause to save changes. Removing a coin blocks new automatic buys and
-          keeps exits active while the bot runs. Estimates can be wrong.
+          Pause to save changes. Open positions keep their exits while the bot
+          runs. Estimates can be wrong.
         </small>
       </div>
-      <div className="flex wrap">
-        {presets.map(([label, symbols]) => (
-          <button
-            key={label}
-            type="button"
-            className="secondary"
-            onClick={() => choose(symbols)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <CoinPicker s={s} selected={cfg.markets} change={choose} />
+      {!cfg.botChooses && (
+        <>
+          <div className="flex wrap">
+            {presets.map(([label, symbols]) => (
+              <button
+                key={label}
+                type="button"
+                className="secondary"
+                onClick={() => choose(symbols)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <CoinPicker s={s} selected={cfg.markets} change={choose} />
+        </>
+      )}
       <p>
         Up to {cfg.rules.slots} positions · {cfg.rules.exposure}% total
         exposure. Meme coins share {cfg.rules.memeSlots} of those slots and up
         to {cfg.rules.memeExposure}% of equity. Adjust in Risk management.
       </p>
-      {(!cfg.markets.length || !Object.keys(cfg.strategies).length) && (
+      {((!cfg.botChooses && !cfg.markets.length) ||
+        !Object.keys(cfg.strategies).length) && (
         <p className="amber">
           Automatic entries are off. Manual simulation remains available.
         </p>

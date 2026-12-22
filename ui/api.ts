@@ -1,5 +1,6 @@
 export type Mode = "paper" | "demo";
 export type Config = {
+  botChooses: boolean;
   autoPick: boolean;
   markets: string[];
   rules: Record<string, number>;
@@ -72,6 +73,7 @@ export type Position = {
   strategy: string;
 };
 export type Order = {
+  botChoice?: boolean;
   id: string;
   symbol: string;
   side: string;
@@ -129,6 +131,13 @@ export type Study = {
   minutes: number;
 };
 export type State = {
+  selection: {
+    total: number;
+    ready: number;
+    passed: number;
+    candidates: string[];
+    ranked: string[];
+  };
   studies?: Record<string, Study>;
   studyResults: Study[];
   studyError: string | null;

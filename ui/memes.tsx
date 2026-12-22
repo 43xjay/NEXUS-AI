@@ -14,30 +14,23 @@ import {
 import { Coin } from "./visual";
 
 export function AutoPick({ s, select, go }: Props) {
-  const universe = s.config.markets.filter((k) => s.signals[k]);
-  const ready = universe.filter(
-    (k) => s.signals[k].checks["Continuous history"],
-  );
-  const cases = universe
-    .filter((k) => s.signals[k].edge && !s.account.positions[k])
-    .sort((a, b) => {
-      const x = s.signals[a],
-        y = s.signals[b];
-      return (
-        Number(y.decision === "BUY") - Number(x.decision === "BUY") ||
-        (y.edge?.adjusted ?? -Infinity) - (x.edge?.adjusted ?? -Infinity) ||
-        y.score - x.score ||
-        a.localeCompare(b)
-      );
-    });
-  const picks = cases.filter((k) => s.signals[k].decision === "BUY");
+  const { total, ready, candidates: picks, ranked: cases } = s.selection;
+  const queued = Object.values(s.account.pending)
+    .filter((x) => x.side === "BUY" && x.strategy !== "Manual")
+    .map((x) => x.symbol);
   const enabled = s.config.autoPick;
   const memes = s.memeCoins.filter((k) => s.quotes[k]);
   return (
     <section className="panel card picks">
       <div className="flex wrap">
         <Crosshair className={enabled ? "green" : "blue"} size={18} />
-        <strong>{enabled ? "Auto-pick" : "Strategy score"}</strong>
+        <strong>
+          {s.config.botChooses
+            ? "Bot chooses · Auto-pick"
+            : enabled
+              ? "Auto-pick"
+              : "Strategy score"}
+        </strong>
         <span className={"badge " + (s.running ? "green" : "blue")}>
           {s.running ? "Running" : "Paused"}
         </span>
@@ -47,8 +40,10 @@ export function AutoPick({ s, select, go }: Props) {
       </div>
       <div className="pickStats">
         <div>
-          <small>Selected markets</small>
-          <b>{s.config.markets.length}</b>
+          <small>
+            {s.config.botChooses ? "Supported markets" : "Selected markets"}
+          </small>
+          <b>{total}</b>
         </div>
         <div>
           <small>Meme quotes</small>
@@ -59,28 +54,32 @@ export function AutoPick({ s, select, go }: Props) {
         <div>
           <small>History ready</small>
           <b>
-            {ready.length} / {s.config.markets.length}
+            {ready} / {total}
           </b>
         </div>
         <div>
           <small>Buy signals</small>
           <b className="green">
-            {s.fresh
-              ? universe.filter((k) => s.signals[k].decision === "BUY").length
-              : "—"}
+            {s.fresh ? picks.length + queued.length : "—"}
           </b>
         </div>
       </div>
       <p>
         {!s.fresh
           ? "Waiting for fresh market data."
-          : !enabled
-            ? "Auto-pick is off. Entries rank by strategy score."
-            : !picks.length
-              ? "No qualifying entry. The bot can stay in cash."
-              : s.running
-                ? "Highest adjusted return first. Each order still needs risk approval."
-                : "Preview only. Start the bot to trade with virtual funds."}
+          : !Object.keys(s.config.strategies).length
+            ? "No strategies enabled. Automatic entries are off."
+            : queued.length
+              ? "Waiting for the next eligible quote for " +
+                queued.join(", ") +
+                "."
+              : !enabled
+                ? "Auto-pick is off. Entries rank by strategy score."
+                : !picks.length
+                  ? "No qualifying entry. The bot can stay in cash."
+                  : s.running
+                    ? "Highest adjusted return first. Each order still needs risk approval."
+                    : "Preview only. Start the bot to trade with virtual funds."}
         {enabled
           ? " Estimates use up to 500 closed one-minute candles, minus round-trip costs and one standard error. Actual returns can differ."
           : ""}
@@ -132,7 +131,8 @@ export function AutoPick({ s, select, go }: Props) {
                       {pct(edge.adjusted)}
                     </td>
                     <td title={a.reason}>
-                      {a.decision} {edge.samples < 8 ? "· too few periods" : ""}
+                      {queued.includes(k) ? "Queued" : a.decision}{" "}
+                      {edge.samples < 8 ? "· too few periods" : ""}
                     </td>
                   </tr>
                 );

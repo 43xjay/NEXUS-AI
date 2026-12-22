@@ -36,12 +36,16 @@ This release matched 65 meme identities from the CoinGecko category to online Kr
 
 Automated tests use controlled historical sequences to verify simultaneous selections, a stronger net estimate beating a higher score, negative estimates, missing observations, loss of evidence before a fill, cancellation and reconciliation. No profitable live-market Auto-pick trade was verified. Further out-of-sample testing is needed. Public CoinGecko access can throttle. The global lab cannot estimate executable liquidity. The selected Kraken universe requires a reviewed catalog refresh for new members. No subscriptions or funded trades were activated.
 
+## Bot chooses
+
+A new paper account can start with one click and automatically compare all supported markets. Existing users can choose the same scope from the dashboard without clearing a saved custom list. A controlled test with a BTC-only list and a single position slot switched to Bot chooses and selected TRUMP based on the larger cost-adjusted estimate. Another test canceled that reservation and confirmed the next eligible coin received the available slot. These controlled data demonstrate selection and accounting behavior. Future returns remain unknown.
+
 ## Verified here
 
 | Check | Evidence |
 | --- | --- |
 | Build | Strict TypeScript and Vite production build passed. Nonfatal bundler warnings about Lucide client directives. |
-| Python | 90 unittest cases passed, including an autonomous breakout, independent rejections, fees, partial fills, cancellation, stale and duplicate data, crash exit, database outage, restart, reconciliation, auth, socket updates, replay, public minimum calculations, isolated request signing, read-only permissions, interrupted orders, receipt mismatch, notification races and live control fixtures. FastAPI TestClient produced a deprecation warning for its httpx integration. |
+| Python | 94 unittest cases passed, including an autonomous breakout, independent rejections, fees, partial fills, cancellation, stale and duplicate data, crash exit, database outage, restart, reconciliation, auth, socket updates, replay, public minimum calculations, isolated request signing, read-only permissions, interrupted orders, receipt mismatch, notification races and live control fixtures. FastAPI TestClient produced a deprecation warning for its httpx integration. |
 | Browser | Eleven Playwright flows passed on Chromium. Covered demo switching, chart selection, responsive widths 360–1440, settings, invalid sizing, simulated buy and sell, history, emergency stop, replay, search, watchlist, locked venues, shared market selection, alert persistence and simulated private account, order verification and live avatar states. Also verified the browser signing path against independent test signatures, disconnect behavior and model selection. Separate navigation sweep reached 14 destinations without page errors. |
 | Public feeds | Observed Kraken REST quotes, one-minute candles, WebSocket ticker traffic, DEX Screener profiles and Coinbase public SOL-USD product and book responses. Data availability and latency vary. SPL evidence was not verified for every token. |
 | Public size comparison | With a hypothetical $33 and a 4% cap, the proposed maximum was $1.32. At the captured SOL/USD quotes of $57.56 on Kraken and $57.54 on Coinbase, modeled minimum buy costs were $2.90 and $1.03 respectively. These estimates include rounding, a 0.5% fee ceiling, 0.2% slippage and a modeled sale at a 1.5% stop. Prices change and actual fees and eligibility remain unknown. |

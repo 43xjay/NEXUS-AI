@@ -386,12 +386,83 @@ export function Positions({ s, cmd }: Props) {
     </div>
   );
 }
+function CoinSelection({ s, cmd, go }: Props) {
+  const [busy, setBusy] = useState(false);
+  const auto = s.config.botChooses;
+  const { total, ready, passed, candidates } = s.selection;
+  const pending = Object.values(s.account.pending);
+  const chosen = pending.filter((o) => o.botChoice).map((o) => o.symbol);
+  const positions = Object.keys(s.account.positions);
+  const hasStrategies = Object.keys(s.config.strategies).length > 0;
+  const status = !hasStrategies
+    ? "No strategies enabled"
+    : !total
+      ? "Automatic entries off"
+      : s.emergency
+        ? "Emergency lock"
+        : !s.fresh
+          ? "Waiting for fresh quotes"
+          : chosen.length
+            ? "Chosen · " + chosen.join(", ") + " · awaiting fills"
+            : !ready
+              ? "Gathering price history"
+              : !s.running
+                ? candidates.length
+                  ? "Preview · " + candidates.slice(0, 3).join(", ")
+                  : "Paused · no orders being placed"
+                : positions.length
+                  ? "Monitoring " + positions.join(", ")
+                  : !passed
+                    ? "Waiting for market checks to pass"
+                    : "No qualifying entry · waiting";
+  return (
+    <section className="panel coinSelection" aria-label="Coin selection">
+      <div className="flex">
+        <Crosshair className={auto ? "green" : "blue"} size={17} />
+        <strong>{auto ? "Bot chooses" : "Custom list"}</strong>
+        <span className="scopeCount">
+          {auto ? "All " : ""}
+          {total} markets
+        </span>
+      </div>
+      <span className="scopeStatus">{status}</span>
+      <div className="flex scopeActions">
+        {!auto && !s.running && (
+          <button
+            className="memeTab"
+            disabled={busy || !!pending.length || s.live.running}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await cmd("choose");
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Let bot choose
+          </button>
+        )}
+        <button
+          className="blue"
+          onClick={() =>
+            go(hasStrategies && total ? "Market scanner" : "Strategies")
+          }
+        >
+          {hasStrategies && total ? "View scan" : "Strategies"}{" "}
+          <ArrowUpRight size={14} />
+        </button>
+      </div>
+    </section>
+  );
+}
 export function Board(p: Props) {
   const { s, go, select } = p,
     [tab, set] = useState("Signals");
   return (
     <>
       <Overview {...p} />
+      <CoinSelection {...p} />
       <div className="mainGrid">
         <RadarPanel {...p} />
         <Core {...p} />

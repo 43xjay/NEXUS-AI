@@ -36,6 +36,7 @@ class Engine:
         self.dex = "Waiting"
         self.lastSnapshot = 0
         self.lastScan = {}
+        self.deferred = set()
         self.healthy = True
         self.focus = None
         self.stream = "REST"
@@ -44,7 +45,9 @@ class Engine:
         if not self.state:
             self.state = initial(10000, int(time.time()))
             if mode == "paper":
-                self.state["config"].update(markets=list(self.markets), autoPick=True)
+                self.state["config"].update(
+                    markets=list(self.markets), autoPick=True, botChooses=True
+                )
             rows.append(("deposit", dict(deposit="10000"), None))
             log(rows, "System", "Virtual account initialized")
         else:
@@ -122,11 +125,13 @@ class Engine:
             )
             if reason:
                 raise ValueError(reason)
+            cfg = Config(**st["config"])
             st.update(running=True)
+            scope = "Bot chooses" if cfg.botChooses else "Custom list"
             log(
                 rows,
                 "System",
-                f"Started · {len(st['config']['markets'])} automatic markets · {st['config']['rules']['slots']} position limit",
+                f"Started · {scope} · {len(cfg.universe(self.markets))} markets · {cfg.rules.slots} position limit",
             )
         elif action == "reset":
             if st["running"] or a["pending"] or not cmd.confirm:
@@ -137,14 +142,27 @@ class Engine:
                 ("deposit", dict(deposit=str(cmd.balance), previous=a["id"]), None)
             )
             log(rows, "System", "New virtual account · prior history archived")
-        elif action == "config":
-            if st["running"] or a["pending"] or not cmd.config:
-                raise ValueError("Pause before changing limits")
-            if not set(cmd.config.markets) <= self.markets.keys():
+        elif action in ("choose", "config"):
+            if st["running"] or a["pending"]:
+                raise ValueError("Pause before changing limits or coin selection")
+            if action == "choose":
+                # Read limits from the current server state, never a stale tab.
+                if cmd.config is not None:
+                    raise ValueError("Coin selection cannot change risk settings")
+                cfg = Config(**{**st["config"], "botChooses": True})
+            else:
+                cfg = cmd.config
+            if cfg is None or not set(cfg.markets) <= self.markets.keys():
                 raise ValueError("Unsupported market for this mode")
             rows.append(("version", dict(time=now, config=st["config"]), None))
-            st["config"] = cmd.config.model_dump()
-            log(rows, "System", "Configuration version saved")
+            st["config"] = cfg.model_dump()
+            log(
+                rows,
+                "System",
+                "Bot chooses across all supported markets"
+                if cfg.botChooses
+                else "Custom market configuration saved",
+            )
         elif action == "watch":
             key = cmd.symbol
             if key in st["watch"]:
@@ -208,11 +226,12 @@ class Engine:
                         cmd.key,
                     )
         self.commit(st, rows)
-        if action in ("config", "start", "stop", "reset"):
+        if action in ("choose", "config", "start", "stop", "reset"):
             self.epoch += 1
-        if action == "config" and self.quotes:
+            self.deferred.clear()
             self.lastScan.clear()
-            self.signals = self.scan(cmd.config, now)
+        if action in ("choose", "config") and self.quotes:
+            self.signals = self.scan(cfg, now)
 
     def settled(self, sym):
         # Kraken always returns the in-progress candle last. Even if a minute
@@ -222,9 +241,10 @@ class Engine:
 
     def scan(self, cfg, now):
         signals = {}
+        allowed = set(cfg.universe(self.markets))
         for sym, q in self.quotes.items():
             s = assess(q, self.settled(sym), cfg, now)
-            if sym not in cfg.markets and s["decision"] != "REJECT":
+            if sym not in allowed and s["decision"] != "REJECT":
                 s.update(
                     decision="HOLD",
                     strategy="Market selection",
@@ -250,6 +270,8 @@ class Engine:
             limit,
             key,
         )
+        if side == "BUY" and signal and st["config"]["botChooses"]:
+            o["botChoice"] = True
         broker.validate(
             a,
             broker.marks(a, self.quotes),
@@ -262,7 +284,15 @@ class Engine:
         )
         a["pending"][o["id"]] = o
         rows.append(("order", deepcopy(o), o["id"]))
-        log(rows, "Order", side + " approved · awaiting next quote", sym)
+        if o.get("botChoice"):
+            log(
+                rows,
+                "Order",
+                f"Bot chose {sym} · {signal['edge']['adjusted']:+.2f}% adjusted estimate · awaiting next quote",
+                sym,
+            )
+        else:
+            log(rows, "Order", side + " approved · awaiting next quote", sym)
 
     def tick(self, quotes, now):
         account = self.state["account"]
@@ -364,15 +394,22 @@ class Engine:
                 self.lastScan[sym] = fingerprint
                 rows.append(("signal", dict(symbol=sym, **s), None))
             pending = any(o["symbol"] == sym for o in a["pending"].values())
+            # Reconsider only proposals that never obtained a reservation.
+            # A rejected runner-up can take a freed slot on the next quote,
+            # without resubmitting a canceled, pending or failed order.
+            retry = sym in self.deferred
+            self.deferred.discard(sym)
             if (
                 st["running"]
                 and not pending
                 and s["decision"] in ("BUY", "SELL")
-                and (changed or p)
+                and (changed or p or retry)
             ):
                 try:
                     self.queue(st, rows, sym, s["decision"], 0, now, signal=s)
                 except ValueError as e:
+                    if cfg.botChooses and s["decision"] == "BUY":
+                        self.deferred.add(sym)
                     s.update(decision="REJECT", reason=str(e))
                     if changed:
                         log(rows, "Risk", str(e), sym)
@@ -402,6 +439,29 @@ class Engine:
             )
         self.commit(st, rows)
 
+    def selection(self, now):
+        cfg = Config(**self.state["config"])
+        universe = cfg.universe(self.markets)
+        account = self.state["account"]
+        current = self.fresh(now)
+        signals = {
+            k: self.signals[k] for k in universe if current and k in self.signals
+        }
+        held = set(account["positions"])
+        pending = {o["symbol"] for o in account["pending"].values()}
+        ordered = sorted(signals.items(), key=priority)
+        return dict(
+            total=len(universe),
+            ready=sum(s["checks"]["Continuous history"] for s in signals.values()),
+            passed=sum(all(s["checks"].values()) for s in signals.values()),
+            candidates=[
+                k
+                for k, s in ordered
+                if s["decision"] == "BUY" and k not in held | pending
+            ],
+            ranked=[k for k, s in ordered if s.get("edge") and k not in held],
+        )
+
     def snapshot(self):
         now = int(time.time())
         a = self.state["account"]
@@ -411,6 +471,7 @@ class Engine:
             mode=self.mode,
             time=now,
             metrics=broker.marks(a, self.quotes),
+            selection=self.selection(now),
             markets=self.markets,
             memeCoins=sorted(PAPER_MEMES.intersection(self.markets)),
             studyResults=hist(self.mode, "study_result", 10, a["id"])

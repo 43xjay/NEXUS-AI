@@ -103,6 +103,96 @@ class AutoPick(unittest.TestCase):
         self.assertTrue(self.db.reconcile("paper", e.state["account"]))
         self.assertTrue(Engine(self.db, "paper").healthy)
 
+    def test_bot_chooses_across_supported_markets_and_preserves_custom_list(self):
+        e = self.e
+        cfg = Config(markets=["BTC"], rules=Rules(slots=1, allocation=2))
+        e.command(Command(action="config", config=cfg), NOW)
+        self.assertEqual(e.selection(NOW)["candidates"], ["BTC"])
+        e.command(Command(action="choose"), NOW)
+        self.assertFalse(e.state["running"])
+        self.assertEqual(e.state["config"]["markets"], ["BTC"])
+        self.assertEqual(e.state["config"]["rules"], cfg.rules.model_dump())
+        self.assertTrue(e.state["config"]["autoPick"])
+        self.assertEqual(e.selection(NOW)["total"], len(PAPER_MARKETS))
+        self.assertEqual(e.selection(NOW)["candidates"], ["TRUMP", "BTC", "FARTCOIN"])
+        self.assertEqual(e.selection(NOW + 22)["candidates"], [])
+        e.command(Command(action="start"), NOW)
+        with self.assertRaisesRegex(ValueError, "Pause"):
+            e.command(Command(action="choose"), NOW)
+        self.tick(3)
+        [first] = e.state["account"]["pending"].values()
+        self.assertTrue(first["botChoice"])
+        self.assertEqual(first["symbol"], "TRUMP")
+        self.assertLessEqual(d(first["reserved"]), 200)
+        self.assertEqual(e.signals["BTC"]["reason"], "Position limit")
+        self.tick(7)
+        self.assertEqual(set(e.state["account"]["positions"]), {"TRUMP"})
+        self.assertTrue(e.db.reconcile("paper", e.state["account"]))
+        restored = Engine(self.db, "paper")
+        self.assertFalse(restored.state["running"])
+        self.assertTrue(restored.state["config"]["botChooses"])
+        restored.command(Command(action="config", config=cfg), NOW + 7)
+        self.assertEqual(restored.selection(NOW + 7)["total"], 1)
+        self.assertIn("TRUMP", restored.state["account"]["positions"])
+
+    def test_next_best_coin_when_a_reservation_is_released(self):
+        e = self.e
+        e.command(
+            Command(
+                action="config",
+                config=Config(markets=[], botChooses=True, rules=Rules(slots=1)),
+            ),
+            NOW,
+        )
+        e.command(Command(action="start"), NOW)
+        self.tick(1)
+        [first] = e.state["account"]["pending"].values()
+        e.command(Command(action="cancel", key=first["id"]), NOW + 1)
+        self.tick(2)
+        [next_order] = e.state["account"]["pending"].values()
+        self.assertEqual((first["symbol"], next_order["symbol"]), ("TRUMP", "BTC"))
+        self.tick(5)
+        self.assertEqual(set(e.state["account"]["positions"]), {"BTC"})
+        self.assertFalse(e.state["account"]["pending"])
+        self.assertTrue(e.db.reconcile("paper", e.state["account"]))
+
+    def test_bot_chooses_respects_disabled_strategies_and_no_meme_rule(self):
+        e = self.e
+        e.command(
+            Command(action="config", config=Config(markets=[], strategies={})), NOW
+        )
+        e.command(Command(action="choose"), NOW)
+        e.command(Command(action="start"), NOW)
+        self.tick(1)
+        self.assertFalse(e.state["account"]["pending"])
+        e.command(Command(action="pause"), NOW + 1)
+        cfg = Config(botChooses=True, markets=[], rules=Rules(memeSlots=0))
+        e.command(Command(action="config", config=cfg), NOW + 1)
+        e.command(Command(action="start"), NOW + 1)
+        self.tick(3)
+        self.assertEqual(
+            [o["symbol"] for o in e.state["account"]["pending"].values()], ["BTC"]
+        )
+        e.command(Command(action="stop"), NOW + 3)
+        self.tick(8)
+        self.assertFalse(
+            e.state["account"]["pending"] or e.state["account"]["positions"]
+        )
+
+    def test_legacy_custom_selection_stays_restricted_until_enabled(self):
+        state = deepcopy(self.e.state)
+        state["config"]["markets"] = ["FARTCOIN"]
+        del state["config"]["botChooses"]
+        self.e.commit(state, [])
+        restored = Engine(self.db, "paper")
+        self.assertFalse(restored.state["config"]["botChooses"])
+        self.assertEqual(restored.selection(NOW)["total"], 1)
+        with self.assertRaises(ValueError):
+            restored.command(
+                Command(action="choose", config=Config(rules=Rules(slots=20))), NOW
+            )
+        self.assertEqual(restored.state["config"]["rules"]["slots"], 5)
+
     def test_signal_must_still_have_evidence_at_fill(self):
         self.e.command(Command(action="start"), NOW)
         self.tick(2)

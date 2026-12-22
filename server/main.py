@@ -536,6 +536,7 @@ class Command(Strict):
         "unlock",
         "reset",
         "config",
+        "choose",
         "watch",
         "order",
         "basket",

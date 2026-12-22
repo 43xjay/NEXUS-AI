@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from statistics import fmean, pstdev
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .selection import select
 
@@ -84,9 +84,20 @@ class Config(Strict):
     markets: list[str] = Field(
         default_factory=lambda: list(SYMBOLS), max_length=len(PAPER_MARKETS)
     )
+    # markets remains the operator's saved list while the bot has control.
+    botChooses: bool = False
     autoPick: bool = False
     rules: Rules = Rules()
     strategies: dict[str, int] = dict.fromkeys(STRATEGIES[:5], 60)
+
+    @model_validator(mode="after")
+    def require_estimate(self):
+        if self.botChooses:
+            self.autoPick = True
+        return self
+
+    def universe(self, supported):
+        return tuple(supported) if self.botChooses else tuple(self.markets)
 
     @field_validator("markets")
     @classmethod
