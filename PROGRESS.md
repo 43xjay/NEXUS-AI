@@ -1,0 +1,33 @@
+# Implementation log
+Initialized a fresh repository under /workspace/nexus. Debian 13, Python 3.12, Node 24, Docker 29, Chromium. No reference video present. Reviewed Kraken public OHLC, ticker, WebSocket ticker, rate limits, DEX Screener profiles and Solana RPC references. Public REST samples returned data. See ARCHITECTURE.md for planned sequence.
+
+## First integrated build
+Resolved the supplied X recording, reviewed frames at 0–20s and the detailed 7.5s composition. Implemented an original curved animated token network with a two-eyed sphere and an account strip. Added REST/WS Kraken feed, Solana profiles, decimal broker, independent signal checks and isolated replay, terminal and account pages. Confirmed 12 public quotes, historical bars, WS and 20 Solana profiles during development. First desktop screenshot saved outside repo. Continue with adverse-condition tests, live-feed paper cycle, deployment and limitations report.
+
+## Release checkpoint
+
+- Paper workflow, animated responsive UI, six quantitative proposals, risk gate, persistent fills, authorization surfaces for Kraken and Coinbase, browser and backend tests, PostgreSQL smoke test and installation guides are in place.
+- Verified 33 Python tests and three Playwright tests. Real public Kraken SOL pricing powered an isolated paper round trip. No account credentials were used. Preview runs on 3000 with real trading disabled.
+- The later user preference is automatic execution after a single bounded real-account authorization. Keep live credentials off this workspace. Both providers remain experimental. Never bypass the manual review, per-session confirmation, emergency lock or unknown-order block.
+- Next session should read REPORT.md, SECURITY.md and ARCHITECTURE.md. Prioritize independent private endpoint verification in a user-controlled test environment, reconciliation tooling, durable alerts and long-running reliability before considering funded use. No paid or real transaction was authorized for testing.
+
+## Account access, sizing and recovery
+
+- Added a public Coinbase and Kraken order size calculator for USD spot markets. The latest SOL/USD check at a hypothetical $33 and 4% allocation showed a $1.32 cap and estimated minimums of $1.03 on Coinbase and $2.90 on Kraken. Prices change. The shared sizing logic guards live entries against insufficient exit depth or value at a modeled stop. Generic paper orders remain independent of venue minimums.
+- Added a read-only account check with secure session and origin checks. It runs with live routing disabled. Do not put credentials on this preview. Reconciliation now records pre-dispatch funds, checks identity and final receipts, and supports history lookup after a lost acknowledgement. Inconclusive evidence blocks new sessions. Recovery never resubmits, adopts assets or starts a session.
+- Added indexed notifications in migration 003, persistent unread status, cursor-based acknowledgements and alerts for emergency and live events. The live avatar uses the selected session decision and order status.
+- PyJWT upgraded from 2.13.0 to 2.15.1 after an advisory scan. Verified 60 backend tests, seven Chromium workflows, strict production build, npm production audit and pip-audit. The Docker build used a temporary cloud CA secret. SQLite and temporary isolated PostgreSQL 17 passed restart checks. A separate paper buy and sell with public Kraken SOL quotes reconciled, left zero open holdings and recorded the expected alert sequence. No funded orders, private exchange calls or paid services were used.
+- Next work includes venue-specific paper sizing and fee schedules, long-running interruption tests and independent verification of private response formats and account restrictions on a privately controlled host. Review SECURITY.md before any account access. The live code is experimental and remains off.
+
+## Windows package and model evaluation
+
+- Built a self-contained x64 Windows ZIP with a loopback-only launcher, temporary login, isolated local ledger and browser signing for the optional read-only Kraken viewer. The preview and desktop builds have no funded trading access. A disclosed credential must be revoked and must never be reused.
+- Trained K1, K2 and D1 on subsets of 2,193,824 one-minute Kraken bars from six pairs. Model lab and Backtesting expose the frozen research filters. See research/README.md and REPORT.md for validation windows, costs and results. The DOGE test lost 0.1655% with five filtered entries. No reliable evidence of positive returns. No automated retraining or order promotion.
+- The strict production build, 68 Python tests, nine Chromium tests, npm production audit and Windows dependency audit passed. Checked the 1,199-entry Windows ZIP for integrity. Under Wine the packaged NEXUS.cmd started the embedded runtime, served the local site, verified login, SQLite and the trading lock and loaded all three models. Native Windows, the default browser handoff and a real account remain untested.
+- Next steps include an independent later time period for model evaluation, a native Windows test, signed distribution and independent review before any private deployment. Keep secrets and account data out of source archives.
+
+## Render packaging
+
+- Added a free single-service Docker Blueprint, dynamic port handling, a hosted password requirement, secure cookies, HTTPS origin checks, a sign-in form and enforced paper-only operation. GET and HEAD on /health report worker availability independently from quote freshness.
+- Validated render.yaml against the official schema. Verified a local Docker build using a build-time cloud CA mount, with the default command serving on PORT=10000. Local Chromium passed a login, secure cookie, WebSocket message, model report and logout check over a temporary HTTPS proxy. The full suite reports 71 Python and nine browser tests. No public deployment is implied by these local checks.
+- The existing Render service uses the main branch. Check GitHub app installation scope before publication. Verify Render's deployment status, HTTPS login page, health and market feed after the first push. Never include hosted configuration values in Git.

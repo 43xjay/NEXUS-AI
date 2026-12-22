@@ -1,0 +1,354 @@
+import time
+from copy import deepcopy
+
+from . import broker
+from .quant import SYMBOLS, Config, assess
+from .store import initial, log
+
+
+def pause(state, rows, message, emergency=False):
+    state.update(running=False, emergency=emergency or state["emergency"])
+    for o in state["account"]["pending"].values():
+        o.update(status="Canceled")
+        rows.append(("order", o, None))
+    state["account"]["pending"].clear()
+    log(rows, "Emergency" if emergency else "Paused", message)
+
+
+class Engine:
+    def __init__(self, db, mode):
+        self.db = db
+        self.mode = mode
+        self.quotes = {}
+        self.bars = {}
+        self.ticks = {}
+        self.signals = {}
+        self.tokens = []
+        self.latency = None
+        self.epoch = 0
+        self.error = None
+        self.dex = "Waiting"
+        self.lastSnapshot = 0
+        self.lastScan = {}
+        self.healthy = True
+        self.focus = None
+        self.stream = "REST"
+        self.state = db.get(mode)
+        rows = []
+        if not self.state:
+            self.state = initial(10000, int(time.time()))
+            rows.append(("deposit", dict(deposit="10000"), None))
+            log(rows, "System", "Virtual account initialized")
+        else:
+            pause(self.state, rows, "Restarted · execution disarmed")
+            if not db.reconcile(mode, self.state["account"]):
+                self.healthy = False
+                pause(self.state, rows, "Ledger mismatch · account locked", True)
+            if mode == "paper":
+                self.tokens = (
+                    db.history(mode, "tokens", 1)[0]
+                    if db.history(mode, "tokens", 1)
+                    else []
+                )
+        self.commit(self.state, rows)
+
+    def commit(self, state, rows, bars=None):
+        try:
+            self.db.save(self.mode, state, rows, bars)
+        except Exception:
+            self.healthy = False
+            pause(self.state, [], "Storage fault", True)
+            self.error = "Storage fault · restart required"
+            raise
+        self.state = state
+
+    def fresh(self, now):
+        return (
+            self.healthy
+            and not self.error
+            and bool(self.quotes)
+            and all(-2 <= now - q["time"] <= 20 for q in self.quotes.values())
+        )
+
+    def failure(self, reason):
+        if self.error == reason and not self.state["running"]:
+            return
+        self.error = reason
+        self.epoch += 1
+        st = deepcopy(self.state)
+        rows = []
+        pause(st, rows, reason)
+        self.commit(st, rows)
+
+    def command(self, cmd, now):
+        st = deepcopy(self.state)
+        a = st["account"]
+        rows = []
+        action = cmd.action
+        if action == "unlock" and a["pending"]:
+            raise ValueError("Wait for pending exits")
+        if action in ("pause", "stop"):
+            pause(
+                st,
+                rows,
+                "Emergency stop · open positions retained"
+                if action == "stop"
+                else "Trading paused",
+                action == "stop",
+            )
+        elif action == "unlock":
+            if not self.healthy:
+                raise ValueError("Reconciliation required")
+            st.update(emergency=False, running=False)
+            log(rows, "System", "Emergency lock cleared · paused")
+        elif action == "start":
+            if st["emergency"] or not self.fresh(now):
+                raise ValueError("Fresh data and an unlocked account required")
+            if not self.db.reconcile(self.mode, a):
+                self.healthy = False
+                self.failure("Balance discrepancy")
+                raise ValueError("Ledger mismatch")
+            reason = broker.halt(
+                a, broker.mark(a, self.quotes, now), Config(**st["config"]).rules
+            )
+            if reason:
+                raise ValueError(reason)
+            st.update(running=True)
+            log(rows, "System", "Autonomous strategies started")
+        elif action == "reset":
+            if st["running"] or a["pending"] or not cmd.confirm:
+                raise ValueError("Pause and confirm reset")
+            st["account"] = broker.account(cmd.balance, now)
+            self.lastSnapshot = 0
+            rows.append(
+                ("deposit", dict(deposit=str(cmd.balance), previous=a["id"]), None)
+            )
+            log(rows, "System", "New virtual account · prior history archived")
+        elif action == "config":
+            if st["running"] or a["pending"] or not cmd.config:
+                raise ValueError("Pause before changing limits")
+            rows.append(("version", dict(time=now, config=st["config"]), None))
+            st["config"] = cmd.config.model_dump()
+            log(rows, "System", "Configuration version saved")
+        elif action == "watch":
+            key = cmd.symbol
+            if key in st["watch"]:
+                st["watch"].remove(key)
+            elif key in SYMBOLS or any(t["address"] == key for t in self.tokens):
+                st["watch"].append(key)
+            else:
+                raise ValueError("Unknown market")
+        elif action == "cancel":
+            o = a["pending"].pop(cmd.key, None)
+            if not o:
+                raise ValueError("Order no longer pending")
+            o.update(status="Canceled")
+            rows.append(("order", o, None))
+            log(rows, "Order", "Order canceled", o["symbol"])
+        else:
+            if not self.fresh(now):
+                raise ValueError("Market data unavailable")
+            if not cmd.key or self.db.seen(cmd.key):
+                raise ValueError("Missing or repeated request ID")
+            if action == "close":
+                if not cmd.confirm or not a["positions"]:
+                    raise ValueError("Confirm close of open positions")
+                pause(st, rows, "Close requested · strategies paused")
+                for sym in a["positions"]:
+                    self.queue(st, rows, sym, "SELL", 0, now, key=cmd.key + sym)
+                rows.append(("close", dict(time=now), cmd.key))
+            else:
+                if not st["running"] or st["emergency"]:
+                    raise ValueError("Start paper engine first")
+                self.queue(
+                    st, rows, cmd.symbol, cmd.side, cmd.amount, now, cmd.limit, cmd.key
+                )
+        self.commit(st, rows)
+        if action in ("config", "start", "stop", "reset"):
+            self.epoch += 1
+        if action == "config" and self.quotes:
+            self.signals = {
+                sym: assess(q, self.bars.get(sym, []), cmd.config, now)
+                for sym, q in self.quotes.items()
+            }
+
+    def queue(
+        self, st, rows, sym, side, amount, now, limit=None, key=None, signal=None
+    ):
+        a = st["account"]
+        if sym not in self.signals:
+            raise ValueError("Unknown instrument")
+        if any(o["symbol"] == sym for o in a["pending"].values()):
+            raise ValueError("Order pending")
+        o = broker.order(
+            sym,
+            side,
+            amount,
+            signal or dict(strategy="Manual", reason="Operator request"),
+            now,
+            limit,
+            key,
+        )
+        broker.validate(
+            a,
+            broker.marks(a, self.quotes),
+            self.quotes[sym],
+            self.signals[sym],
+            o,
+            Config(**st["config"]).rules,
+            now,
+        )
+        a["pending"][o["id"]] = o
+        rows.append(("order", deepcopy(o), o["id"]))
+        log(rows, "Order", side + " approved · awaiting next quote", sym)
+
+    def tick(self, quotes, now):
+        if any(not -2 <= now - q["time"] <= 20 for q in quotes.values()):
+            return self.failure("Stale quotes")
+        if (
+            self.quotes
+            and next(iter(quotes.values()))["time"]
+            <= next(iter(self.quotes.values()))["time"]
+        ):
+            return
+        st = deepcopy(self.state)
+        a = st["account"]
+        rows = []
+        cfg = Config(**st["config"])
+        r = cfg.rules
+        if now // 86400 != a["day"]:
+            log(
+                rows,
+                "Summary",
+                f"UTC close · cash ${float(a['cash']):,.2f} · realized ${float(a['realized']):,.2f}",
+            )
+        if not self.quotes or self.error:
+            log(rows, "System", f"{len(quotes)} markets connected · {self.mode} mode")
+        self.quotes = quotes
+        self.error = None
+        m = broker.mark(a, quotes, now)
+        self.signals = {
+            s: assess(q, self.bars.get(s, []), cfg, now) for s, q in quotes.items()
+        }
+        rows.append(("quotes", quotes, None))
+        if not self.healthy:
+            return
+        if st["running"] and any(
+            not self.signals[k]["checks"]["Continuous history"] for k in a["positions"]
+        ):
+            pause(st, rows, "Position history stale or unavailable")
+        if st["running"] and (reason := broker.halt(a, m, r)):
+            pause(st, rows, reason)
+        for key, o in list(a["pending"].items()):
+            sym = o["symbol"]
+            q = quotes[sym]
+            if q["time"] <= o["time"]:
+                continue
+            try:
+                if (
+                    o["strategy"] != "Manual"
+                    and o["side"] == "BUY"
+                    and (
+                        self.signals[sym]["decision"] != "BUY"
+                        or self.signals[sym]["strategy"] != o["strategy"]
+                    )
+                ):
+                    raise ValueError("Signal expired before execution")
+                if not broker.fill(a, m, q, self.signals[sym], o, r, now):
+                    continue
+                rows.append(("execution", o, "fill-" + key))
+                log(
+                    rows,
+                    "Trade",
+                    f"{o['side']} · ${float(o['value']):,.2f} · {o['status']}",
+                    sym,
+                )
+                m = broker.mark(a, quotes, now)
+            except ValueError as exc:
+                o.update(status="Failed", error=str(exc))
+                log(rows, "Risk", str(exc), sym)
+            rows.append(("order", o, None))
+            del a["pending"][key]
+            if o.get("error") == "Slippage limit":
+                pause(st, rows, "Slippage limit")
+                break
+        if st["running"] and (reason := broker.halt(a, m, r)):
+            pause(st, rows, reason)
+        for sym, s in sorted(self.signals.items(), key=lambda x: -x[1]["score"]):
+            p = a["positions"].get(sym)
+            if p:
+                reason = broker.exit_reason(p, r, now)
+                s.update(
+                    decision="SELL" if reason else "HOLD",
+                    reason=reason or "Monitoring position",
+                    strategy=p["strategy"],
+                )
+            fingerprint = (
+                now // 60,
+                s["decision"],
+                s["reason"] if s["decision"] == "REJECT" else s["strategy"],
+                st["running"],
+            )
+            changed = self.lastScan.get(sym) != fingerprint
+            if changed:
+                self.lastScan[sym] = fingerprint
+                rows.append(("signal", dict(symbol=sym, **s), None))
+            if st["running"] and s["decision"] in ("BUY", "SELL") and (changed or p):
+                try:
+                    self.queue(st, rows, sym, s["decision"], 0, now, signal=s)
+                except ValueError as e:
+                    s.update(decision="REJECT", reason=str(e))
+                    if changed:
+                        log(rows, "Risk", str(e), sym)
+        if (
+            not st["running"]
+            and not st["emergency"]
+            and any(o["side"] == "BUY" for o in a["pending"].values())
+        ):
+            pause(st, rows, "Order state mismatch", True)
+        ready = [s for s in quotes if self.signals[s]["features"]]
+        if ready:
+            sym = ready[(now // 5) % len(ready)]
+            s = self.signals[sym]
+            if self.focus != sym:
+                self.focus = sym
+                log(rows, "Scan", f"{s['decision']} · {s['reason']}", sym)
+        if now - self.lastSnapshot >= 60 or any(k == "execution" for k, _, _ in rows):
+            rows.append(("equity", [now, m["equity"], m["dd"]], None))
+            self.lastSnapshot = now
+        if any(kind == "execution" for kind, _, _ in rows):
+            rows.append(
+                (
+                    "balance",
+                    dict(cash=a["cash"], positions=a["positions"], time=now),
+                    None,
+                )
+            )
+        self.commit(st, rows)
+
+    def snapshot(self):
+        now = int(time.time())
+        a = self.state["account"]
+        hist = self.db.history
+        return dict(
+            **self.state,
+            mode=self.mode,
+            time=now,
+            metrics=broker.marks(a, self.quotes),
+            quotes=self.quotes,
+            signals=self.signals,
+            tokens=self.tokens,
+            focusSymbol=self.focus,
+            latency=self.latency,
+            error=self.error,
+            healthy=self.healthy,
+            fresh=self.fresh(now),
+            dex=self.dex,
+            stream=self.stream,
+            spark={s: [b[4] for b in bars[-90::2]] for s, bars in self.bars.items()},
+            events=hist(self.mode, "event"),
+            trades=hist(self.mode, "execution", 500, a["id"]),
+            orders=hist(self.mode, "order", 100, a["id"]),
+            versions=hist(self.mode, "version", 10),
+            curve=hist(self.mode, "equity", 1440, a["id"])[::-1],
+        )

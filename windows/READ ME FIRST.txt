@@ -1,0 +1,11 @@
+NEXUS AI for Windows 10 / 11 x64
+
+1. Right-click the ZIP in File Explorer, choose Extract All, then open the extracted Nexus folder.
+2. Double-click NEXUS.cmd once. No administrator access, Docker or separate Python installation is required. Keep the console open.
+3. Your default browser opens a private 127.0.0.1 address with a temporary port. Use an up-to-date Chrome or Edge profile on a trusted PC. Never enter exchange credentials in a hosted preview, a shared browser, or chat.
+4. To use the optional balance viewer, first revoke any previously exposed key. In Kraken Pro, Settings > API, create a dedicated key with Query Funds only. No trade, deposit or withdrawal rights. Enter the new public API key and API secret in the local window. Select Connect Kraken. Check the result against Kraken directly. If your key requires an extra one-time code, this viewer cannot use it. Do not turn off account security.
+5. Select Disconnect when finished. Leaving the connection page, closing the tab or reaching the 15-minute timeout drops the signing handle. Decline any password-saving prompt. The secret stays in the browser. The public key and signed requests go through the local process to Kraken over HTTPS. They are not written to the ledger. Browser extensions and other software on the PC can still pose risks.
+6. Paper dashboard opens a separate virtual USD account. Public market data and research need no exchange login. Model lab compares simulations. Select D1 for DOGE. The model filters cannot send orders or change the active bot. This edition cannot trade real money.
+7. Use Ctrl+C in the console to stop. A closed browser does not stop a running paper session. The paper database remains in %LOCALAPPDATA%\NexusAI. Back it up while the program is closed.
+
+If no tab opens, set a default browser, close the console and launch again. If the session expires, relaunch it. Old launch links are single use. Keep system time synchronized. A failed balance check can be caused by invalid keys, permissions, API restrictions or network access. Never disable antivirus or certificate validation to run this app. This is an unsigned development package, with no independent security audit. Read SECURITY.md and REPORT.md before use.

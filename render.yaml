@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: nexus-ai-43xjay
+    runtime: docker
+    branch: main
+    region: ohio
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NEXUS_PASSWORD
+        sync: false
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: NEXUS_LIVE
+        value: "off"

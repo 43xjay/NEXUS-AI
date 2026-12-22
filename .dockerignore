@@ -1,0 +1,10 @@
+*
+!ui
+!server
+!migrations
+!package*.json
+!index.html
+!tsconfig.json
+!requirements.txt
+**/__pycache__
+!vite.config.ts

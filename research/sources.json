@@ -1,0 +1,110 @@
+[
+  {
+    "url": "https://assets.kraken.com/marketing/institutions/Kraken_OHLCVT_2026Q1.zip",
+    "member": "XBTUSD_1.csv",
+    "file": "BTC-1.csv",
+    "sha256": "935aec0db85ffce5bd0089c81070ca637bc0f4c6bf00a14afe997c5791a9613e"
+  },
+  {
+    "url": "https://assets.kraken.com/marketing/institutions/Kraken_OHLCVT_2026Q1.zip",
+    "member": "ETHUSD_1.csv",
+    "file": "ETH-1.csv",
+    "sha256": "672c261c71e8b09e798a5f7f267caa34d716d65bac6371b7eb221355cd302d26"
+  },
+  {
+    "url": "https://assets.kraken.com/marketing/institutions/Kraken_OHLCVT_2026Q1.zip",
+    "member": "SOLUSD_1.csv",
+    "file": "SOL-1.csv",
+    "sha256": "affc6cebc72f1cb4d73a1f4975f02ab325deaf63ddca4e3b9b15246eed89cd2c"
+  },
+  {
+    "url": "https://assets.kraken.com/marketing/institutions/Kraken_OHLCVT_2026Q1.zip",
+    "member": "XRPUSD_1.csv",
+    "file": "XRP-1.csv",
+    "sha256": "8a6199938d59ab6e3d025909e3a6ac835c689b9c03804abbbcaa53dde936aa92"
+  },
+  {
+    "url": "https://assets.kraken.com/marketing/institutions/Kraken_OHLCVT_2026Q1.zip",
+    "member": "ADAUSD_1.csv",
+    "file": "ADA-1.csv",
+    "sha256": "41855144359cd7aee22fa69a2fb490c2f732f776be1dc9ff766b36d6ddcdd9a7"
+  },
+  {
+    "url": "https://assets.kraken.com/marketing/institutions/Kraken_OHLCVT_2026Q1.zip",
+    "member": "XDGUSD_1.csv",
+    "file": "DOGE-1.csv",
+    "sha256": "40c0817b60c34ddbaace80362a7acb90120fadd4b58e7968350604e395c9a0d5"
+  },
+  {
+    "url": "https://assets.kraken.com/marketing/institutions/Kraken_OHLCVT_2026Q2.zip",
+    "member": "XBTUSD_1.csv",
+    "file": "BTC-2.csv",
+    "sha256": "bedc82a0eb85f0a56f5ac29d103f4d667423de0b90681bd7d1d12db7f92ee613"
+  },
+  {
+    "url": "https://assets.kraken.com/marketing/institutions/Kraken_OHLCVT_2026Q2.zip",
+    "member": "ETHUSD_1.csv",
+    "file": "ETH-2.csv",
+    "sha256": "652981209f6c2aa151dafb65aa219506ba34c71df012e6f69e801f2f81fcdd76"
+  },
+  {
+    "url": "https://assets.kraken.com/marketing/institutions/Kraken_OHLCVT_2026Q2.zip",
+    "member": "SOLUSD_1.csv",
+    "file": "SOL-2.csv",
+    "sha256": "fc592779e632c8913315e77a4f2ebfa490fb051451002349299613d404407899"
+  },
+  {
+    "url": "https://assets.kraken.com/marketing/institutions/Kraken_OHLCVT_2026Q2.zip",
+    "member": "XRPUSD_1.csv",
+    "file": "XRP-2.csv",
+    "sha256": "95dc780092ced9b744bbaf4b7228fb2d5e1ec0c9013d3e14e65153d3f932fcc4"
+  },
+  {
+    "url": "https://assets.kraken.com/marketing/institutions/Kraken_OHLCVT_2026Q2.zip",
+    "member": "ADAUSD_1.csv",
+    "file": "ADA-2.csv",
+    "sha256": "018fdfcfceea30330b4389f987fc9c41d31bea2947902ae878f02a931b9af926"
+  },
+  {
+    "url": "https://assets.kraken.com/marketing/institutions/Kraken_OHLCVT_2026Q2.zip",
+    "member": "XDGUSD_1.csv",
+    "file": "DOGE-2.csv",
+    "sha256": "0c567807afd529ee917b6c17b8978c98456e15a9f2ffdd8b57a36cbf102e70c0"
+  },
+  {
+    "url": "https://assets.kraken.com/marketing/institutions/Kraken_OHLCVT_2026Q3.zip",
+    "member": "XBTUSD_1.csv",
+    "file": "BTC-3.csv",
+    "sha256": "3aa7fe8dbe07fa4b0a80c19131bacf14c5d0c832cf4b969c1e004b530ccc80e0"
+  },
+  {
+    "url": "https://assets.kraken.com/marketing/institutions/Kraken_OHLCVT_2026Q3.zip",
+    "member": "ETHUSD_1.csv",
+    "file": "ETH-3.csv",
+    "sha256": "e0893b83d39eb57f7a6f22cdfa7d3b4b6989103f5395661c5f854145aba64b07"
+  },
+  {
+    "url": "https://assets.kraken.com/marketing/institutions/Kraken_OHLCVT_2026Q3.zip",
+    "member": "SOLUSD_1.csv",
+    "file": "SOL-3.csv",
+    "sha256": "fd5dfe91d8afec97415fbb0498f753912ab71c75266133f7f2468a8a7f3b498b"
+  },
+  {
+    "url": "https://assets.kraken.com/marketing/institutions/Kraken_OHLCVT_2026Q3.zip",
+    "member": "XRPUSD_1.csv",
+    "file": "XRP-3.csv",
+    "sha256": "c68c49abbc565b6f6a1619913508f4194f329b4267b2af4e50d0d4b4475bc45c"
+  },
+  {
+    "url": "https://assets.kraken.com/marketing/institutions/Kraken_OHLCVT_2026Q3.zip",
+    "member": "ADAUSD_1.csv",
+    "file": "ADA-3.csv",
+    "sha256": "90a3517f345e7f4bec1f6948bbb2fd5302a9f3e3b2a5568372758fb76c8e848e"
+  },
+  {
+    "url": "https://assets.kraken.com/marketing/institutions/Kraken_OHLCVT_2026Q3.zip",
+    "member": "XDGUSD_1.csv",
+    "file": "DOGE-3.csv",
+    "sha256": "79c5b6faa6aeb79be39e37c979148b85d59ab919b88a85a1e4ed92b5d3526427"
+  }
+]

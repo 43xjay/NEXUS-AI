@@ -1,0 +1,50 @@
+# NEXUS AI implementation report
+
+**Release status — functional paper build with experimental real-money adapters. Full production acceptance remains open.** No funded account was connected, no live session authorized and no real transaction or subscription created.
+
+## Windows and training update
+
+The Windows x64 package bundles the website, Python 3.14.11, a loopback launcher, an optional read-only Kraken account viewer and three research models. This edition explicitly disables real-money routing. No personal account was connected. The hosted preview does not accept credentials. Public data and signed private fixtures were tested separately.
+
+The input data consisted of 2,193,824 unique one-minute bars across BTC, ETH, SOL, XRP, ADA and DOGE from Kraken's first three quarterly 2026 archives. Each market was simulated separately from $10,000. All models used the same costs, fixed hyperparameters and default rules. July through September results were reviewed for K1 before the second training round, so the shared test window is not a fresh independent trial for the expanded version.
+
+| Model | Training examples | Original entries | Filtered entries | July–September results after modeled costs |
+| --- | ---: | ---: | ---: | --- |
+| K1 | 4,742 | 159 | 9 | BTC −0.0106%, ETH +0.0698%, SOL −0.2604% |
+| K2 | 6,997 | 312 | 4 | BTC −0.0624%, ETH +0.0537%, XRP +0.0094%, no SOL or ADA trades |
+| D1 | 216 | 28 | 5 | DOGE −0.1655%, compared with −0.7901% using the original rules |
+
+Most of the loss reduction came from skipping entries. These samples are too small to establish positive expectancy. The models remain advisory and can only affect simulations in the lab. DOGE is the only supported meme asset in this study. Solana profiles remain discovery only. No continuous self-training process is running.
+
+## Delivered
+
+- Original desktop and mobile terminal based on the supplied [21-second X reference](https://x.com/0xfrantmex/status/2135154030791782491/video/1). White floating avatar with blinking eyes, animated curved network, market-linked decisions, opening balance strip, chart, token radar, signals and event log. The recording identifies its run as paper. Its profit curve was not copied.
+- React, TypeScript and Vite frontend, FastAPI worker and REST/WebSocket service, SQLite and optional PostgreSQL migrations, Docker deployment, startup scripts, security and API documentation. Dashboard and 13 additional navigation destinations.
+- Twelve Kraken USD markets, closed-bar features, six deterministic strategies, safety and risk gates, simulated market and limit orders, delay, slippage, partial fills, cost basis, equity and event history. Demo samples and real-data paper mode have different accounts. Solana profiles are research only.
+- Replay with configurable capital, time splits, fixed-parameter walk-forward windows, comparative metrics and CSV export. Manual configuration versions and rollback. Persistent local inbox with per-mode read state, category filters and an unread badge. Live and emergency alerts stay enabled.
+- Separate, disabled Coinbase Advanced Trade and Kraken spot code paths for explicit session authorization, venue constraints, previews, fill-or-kill orders and reconciliation. One venue, one pair and one time-limited authorization at a time. Public minimum-size comparison, read-only account checks and operator-initiated recovery for lost acknowledgements. See SECURITY.md.
+
+## Verified here
+
+| Check | Evidence |
+| --- | --- |
+| Build | Strict TypeScript and Vite production build passed. Nonfatal bundler warnings about Lucide client directives. |
+| Python | 68 unittest cases passed, including an autonomous breakout, independent rejections, fees, partial fills, cancellation, stale and duplicate data, crash exit, database outage, restart, reconciliation, auth, socket updates, replay, public minimum calculations, isolated request signing, read-only permissions, interrupted orders, receipt mismatch, notification races and live control fixtures. FastAPI TestClient produced a deprecation warning for its httpx integration. |
+| Browser | Nine Playwright flows passed on Chromium. Covered demo switching, chart selection, responsive widths 360–1440, settings, invalid sizing, simulated buy and sell, history, emergency stop, replay, search, watchlist, locked venues, shared market selection, alert persistence and simulated private account, order verification and live avatar states. Also verified the browser signing path against independent test signatures, disconnect behavior and model selection. Separate navigation sweep reached 14 destinations without page errors. |
+| Public feeds | Observed Kraken REST quotes, one-minute candles, WebSocket ticker traffic, DEX Screener profiles and Coinbase public SOL-USD product and book responses. Data availability and latency vary. SPL evidence was not verified for every token. |
+| Public size comparison | With a hypothetical $33 and a 4% cap, the proposed maximum was $1.32. At the captured SOL/USD quotes of $57.56 on Kraken and $57.54 on Coinbase, modeled minimum buy costs were $2.90 and $1.03 respectively. These estimates include rounding, a 0.5% fee ceiling, 0.2% slippage and a modeled sale at a 1.5% stop. Prices change and actual fees and eligibility remain unknown. |
+| Paper round trip | A separate $100 account used genuine Kraken SOL quotes and a manual $1 simulated buy followed by a sell. Both were recorded after later quotes. Final cash $99.9911695351, simulated fees $0.0079826397. Emergency stop then locked the account. A second isolated run on the release build finished with $99.9918619533. The latest run finished with $99.9915162546 and $0.0079840321 simulated fees. Both fills reconciled, the inbox recorded both trades and emergency stop, and the live journal was empty. The generic paper broker allows sub-minimum sizes. This test verifies the simulated ledger only. |
+| Deployment | Docker Compose syntax validated. Container built, served health and received quotes using a temporary build and runtime CA mount for the cloud proxy. First bare build hit proxy certificate errors. Corrected non-root source ownership. The latest container passed SQLite startup and restart checks. A temporary network-isolated PostgreSQL 17 database passed migration, snapshot write, inbox creation, acknowledgement and restart checks. The Windows binary runtime started under Wine with an isolated database and verified local HTTP login and trading lock. Browser checks used Linux Chromium. Native Windows, the default browser association, a real Kraken account and long-running operation remain unverified. |
+| Security | The first pip-audit scan flagged 15 advisories for PyJWT 2.13.0. After pinning 2.15.1, pip-audit on requirements.txt and npm audit --omit=dev reported no known vulnerabilities at test time. Signing tests used short-lived local test keys with a mock transport. No penetration test or exchange certification was performed. |
+
+## Dependencies and costs
+
+No paid AI, blockchain subscription or exchange key is needed for demo, public feeds, paper trading or replay. Public access can be restricted and quotas may change. No billable service was purchased. Compute, network and storage costs depend on the host. Funded trading incurs venue-specific fees, spread, slippage and potential capital loss. No actual live cost was measured. Real sessions require separately supplied venue credentials, private HTTPS infrastructure, a strong operator password, explicit budgets and account authorization.
+
+## Remaining work and limitations
+
+1. Private venue validation and fills remain untested. The fixture suite does not establish that a specific account, region or product accepts these instructions. No exchange sandbox certification. Spot orders only. Review rate limits, fee currency, rounding and order support with the venue. Host-monitored exits can fail. Expiry or shutdown can leave holdings. Uncertain orders block sessions. Operator checks can verify a final receipt from venue history. Missing or inconsistent evidence requires manual investigation. The preview has no account access and no order permissions. Do not entrust funds to this build without independent review.
+2. No Solana swaps, wallet signing, DEX network-fee simulation or complete scam detection. Mint and concentration checks depend on RPC responses. Unknown critical evidence prevents DEX entries. No Jupiter, Birdeye, CoinGecko, social feeds or advanced wallet clustering.
+3. The agent uses rules and measured indicators. No external language model, self-modifying code, automatic optimization, regime-specific promotion, Telegram, email or Discord. No evidence of positive expectancy. Interactive replay is constrained by the latest Kraken window and proxy liquidity. There is no full historical order book or survivorship correction.
+4. Single operator and process. No replicated workers, Redis, TimescaleDB, multiuser role management, independently supervised risk daemon or unattended recovery of unresolved live orders. Simulation history is journal based. The UI displays recent entries, and some analysis is limited to the latest 500 fills. Journal retention and backups are operational responsibilities.
+5. The visual composition is an original adaptation of the portrait video. The interface uses an SVG network and separate scanner rather than reproducing the video's coin race, vault physics and mechanical arms exactly. Accessibility, sustained performance and all adverse exchange scenarios have not been independently validated.

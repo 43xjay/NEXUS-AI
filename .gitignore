@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+*.db*
+__pycache__/
+.venv/
+*.log
+test-results/
+.runtime/
+.ruff_cache/
+.env.*
+!.env.example
+*.pem
+*.key
