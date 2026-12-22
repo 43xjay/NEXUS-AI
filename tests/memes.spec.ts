@@ -104,3 +104,21 @@ test("paper market selection, Auto-pick persistence and global research isolatio
     await command("config", { config: original.config });
   }
 });
+
+test("dashboard keeps the chart mounted when market history arrives after startup", async ({
+  page,
+}) => {
+  const sample = await (await page.request.get("/api/demo/bars/SOL")).json();
+  expect(sample.bars.length).toBeGreaterThan(60);
+  let ready = false;
+  await page.route("**/api/paper/bars/SOL", (route) =>
+    route.fulfill({ json: ready ? sample : { bars: [] } }),
+  );
+  await page.goto("/");
+  await expect(page.locator(".chart")).toContainText("Waiting for candles");
+  ready = true;
+  await expect(page.locator(".chart small")).toHaveCount(0, { timeout: 10000 });
+  await expect(page.locator(".chart canvas").first()).toBeVisible({
+    timeout: 2500,
+  });
+});

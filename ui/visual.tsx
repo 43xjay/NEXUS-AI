@@ -557,7 +557,9 @@ export function Chart({ s, sym }: Props) {
           </button>
         ))}
       </div>
-      <div className="chart" ref={div}>
+      <div className="chart">
+        {/* React owns the status overlay. Lightweight Charts owns the entire plot subtree. */}
+        <div ref={div} className="chartPlot" />
         {status && <small>{status}</small>}
       </div>
     </>
