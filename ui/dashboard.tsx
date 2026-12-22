@@ -386,35 +386,34 @@ export function Positions({ s, cmd }: Props) {
     </div>
   );
 }
-function CoinSelection({ s, cmd, go }: Props) {
+function CoinSelection({ s, cmd, go, select }: Props) {
   const [busy, setBusy] = useState(false);
   const auto = s.config.botChooses;
-  const { total, ready, passed, candidates } = s.selection;
+  const { total, ready, passed, candidates, limit, watching } = s.selection;
   const pending = Object.values(s.account.pending);
-  const chosen = pending.filter((o) => o.botChoice).map((o) => o.symbol);
+  const buys = pending.filter((o) => o.side === "BUY").map((o) => o.symbol);
   const positions = Object.keys(s.account.positions);
+  const slots = [
+    ...positions.map((sym) => ({ sym, label: "Held", color: "green" })),
+    ...buys.map((sym) => ({ sym, label: "Queued", color: "amber" })),
+    ...candidates.map((sym) => ({ sym, label: "Preview", color: "blue" })),
+    ...watching.map((sym) => ({ sym, label: "Watching", color: "" })),
+  ];
   const hasStrategies = Object.keys(s.config.strategies).length > 0;
-  const status = !hasStrategies
-    ? "No strategies enabled"
-    : !total
-      ? "Automatic entries off"
-      : s.emergency
-        ? "Emergency lock"
-        : !s.fresh
-          ? "Waiting for fresh quotes"
-          : chosen.length
-            ? "Chosen · " + chosen.join(", ") + " · awaiting fills"
-            : !ready
-              ? "Gathering price history"
-              : !s.running
-                ? candidates.length
-                  ? "Preview · " + candidates.slice(0, 3).join(", ")
-                  : "Paused · no orders being placed"
-                : positions.length
-                  ? "Monitoring " + positions.join(", ")
-                  : !passed
-                    ? "Waiting for market checks to pass"
-                    : "No qualifying entry · waiting";
+  function summary() {
+    if (s.emergency) return "Emergency lock";
+    if (!hasStrategies) return "No strategies enabled";
+    if (!total) return "Automatic entries off";
+    if (!s.fresh) return "Waiting for fresh quotes";
+    if (buys.length) return buys.length + " queued · awaiting fills";
+    if (!ready) return "Gathering price history";
+    if (!s.running) return "Paused · no orders being placed";
+    if (positions.length >= limit) return "At capacity · monitoring exits";
+    if (positions.length)
+      return "Monitoring positions and scanning for entries";
+    if (!passed) return "Waiting for market checks to pass";
+    return "No qualifying entry · waiting";
+  }
   return (
     <section className="panel coinSelection" aria-label="Coin selection">
       <div className="flex">
@@ -425,8 +424,29 @@ function CoinSelection({ s, cmd, go }: Props) {
           {total} markets
         </span>
       </div>
-      <span className="scopeStatus">{status}</span>
+      {auto && (
+        <strong className="green">
+          {positions.length + buys.length} / {limit} slots used
+        </strong>
+      )}
+      <span className="scopeStatus">{summary()}</span>
       <div className="flex scopeActions">
+        {auto && !s.running && limit < 8 && (
+          <button
+            className="memeTab"
+            disabled={busy || !!pending.length || s.live.running}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await cmd("chooseEight");
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Use 8 slots
+          </button>
+        )}
         {!auto && !s.running && (
           <button
             className="memeTab"
@@ -453,6 +473,34 @@ function CoinSelection({ s, cmd, go }: Props) {
           <ArrowUpRight size={14} />
         </button>
       </div>
+      {auto && (
+        <div className="coinSlots" aria-label="Bot slots" role="list">
+          {Array.from({ length: limit }, (_, i) => {
+            const slot = slots[i];
+            return (
+              <div role="listitem" key={i}>
+                {slot ? (
+                  <button
+                    type="button"
+                    onClick={() => select(slot.sym)}
+                    title={s.signals[slot.sym]?.reason ?? slot.label}
+                  >
+                    <Coin sym={slot.sym} size={23} />
+                    <span>
+                      <b>{slot.sym}</b>
+                      <small className={slot.color}>{slot.label}</small>
+                    </span>
+                  </button>
+                ) : (
+                  <span className="emptySlot">
+                    {String(i + 1).padStart(2, "0")} · Open
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }

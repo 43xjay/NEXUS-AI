@@ -39,6 +39,8 @@ CATALOG = json.loads(
 PAPER_MARKETS = {**SYMBOLS, **{k: v["name"] for k, v in CATALOG.items()}}
 PAPER_MEMES = MEMES.union(CATALOG)
 
+BOT_LIMIT = 8
+
 STRATEGIES = [
     "Momentum",
     "Breakout",
@@ -56,7 +58,7 @@ class Strict(BaseModel):
 class Rules(Strict):
     allocation: float = Field(4, gt=0, le=20)
     exposure: float = Field(20, gt=0, le=80)
-    slots: int = Field(5, ge=1, le=20)
+    slots: int = Field(BOT_LIMIT, ge=1, le=20)
     memeSlots: int = Field(2, ge=0, le=20)
     memeExposure: float = Field(6, ge=0, le=20)
     daily: float = Field(3, gt=0, le=20)
@@ -78,6 +80,10 @@ class Rules(Strict):
     age: int = Field(60, ge=0, le=5256000)
     concentration: float = Field(25, gt=0, le=100)
     pool: float = Field(50000, ge=0, le=1e10)
+
+    @property
+    def bot_limit(self):
+        return min(self.slots, BOT_LIMIT)
 
 
 class Config(Strict):

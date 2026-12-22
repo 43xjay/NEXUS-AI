@@ -21,6 +21,10 @@ test("paper market selection, Auto-pick persistence and global research isolatio
     await expect(
       page.getByRole("region", { name: "Coin selection" }),
     ).toContainText("Bot chooses");
+    await expect(
+      page.getByRole("list", { name: "Bot slots" }).getByRole("listitem"),
+    ).toHaveCount(8);
+    await expect(page.getByText("0 / 8 slots used")).toBeVisible();
     await nav("Strategies");
     await expect(
       page.getByRole("button", { name: "Bot chooses" }),
@@ -121,4 +125,43 @@ test("dashboard keeps the chart mounted when market history arrives after startu
   await expect(page.locator(".chart canvas").first()).toBeVisible({
     timeout: 2500,
   });
+});
+
+test("an existing paper account can opt into eight slots without changing its budget", async ({
+  page,
+}) => {
+  const state = async () => (await page.request.get("/api/paper/state")).json();
+  const original = (await state()).config;
+  const configure = async (config: unknown) => {
+    const res = await page.request.post("/api/paper/command", {
+      headers: { "X-Nexus": "1" },
+      data: { action: "config", config },
+    });
+    expect(res.ok(), await res.text()).toBeTruthy();
+  };
+  try {
+    await configure({
+      ...original,
+      rules: { ...original.rules, slots: 1, exposure: 12, memeSlots: 0 },
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Use 8 slots" }).click();
+    await expect(page.getByText("0 / 8 slots used")).toBeVisible();
+    await page.reload();
+    await expect(page.locator(".coinSlots > div")).toHaveCount(8);
+    const saved = await state();
+    expect(saved.running).toBe(false);
+    expect(saved.config.rules).toEqual({
+      ...original.rules,
+      slots: 8,
+      exposure: 12,
+      memeSlots: 0,
+    });
+    await page.setViewportSize({ width: 360, height: 800 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(360);
+  } finally {
+    await configure(original);
+  }
 });

@@ -132,6 +132,8 @@ export type Study = {
 };
 export type State = {
   selection: {
+    limit: number;
+    watching: string[];
     total: number;
     ready: number;
     passed: number;

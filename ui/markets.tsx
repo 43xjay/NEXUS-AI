@@ -138,8 +138,15 @@ export function Markets({
             <p>
               The bot compares every supported{" "}
               {s.mode === "paper" ? "Kraken USD" : "demo"} market, including{" "}
-              {s.memeCoins.length} meme coins. It can choose several coins or
-              wait. Your custom list stays saved.
+              {s.memeCoins.length} meme coins. It can hold up to{" "}
+              {Math.min(8, cfg.rules.slots)} at once. Each automatic pick can
+              use up to{" "}
+              {Math.min(
+                cfg.rules.allocation,
+                cfg.rules.exposure / Math.min(8, cfg.rules.slots),
+              ).toLocaleString("en-US", { maximumFractionDigits: 3 })}
+              % of equity before fees, subject to risk limits. Watching means no
+              order has been placed.
             </p>
           </>
         ) : (
@@ -180,9 +187,10 @@ export function Markets({
         </>
       )}
       <p>
-        Up to {cfg.rules.slots} positions · {cfg.rules.exposure}% total
-        exposure. Meme coins share {cfg.rules.memeSlots} of those slots and up
-        to {cfg.rules.memeExposure}% of equity. Adjust in Risk management.
+        Up to {cfg.botChooses ? Math.min(8, cfg.rules.slots) : cfg.rules.slots}{" "}
+        positions · {cfg.rules.exposure}% total exposure. Meme coins share{" "}
+        {cfg.rules.memeSlots} of those slots and up to {cfg.rules.memeExposure}%
+        of equity. Adjust in Risk management.
       </p>
       {((!cfg.botChooses && !cfg.markets.length) ||
         !Object.keys(cfg.strategies).length) && (

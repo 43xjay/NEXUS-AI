@@ -40,6 +40,8 @@ def replay(symbol, bars, balance, config, spread, first=0, end=None, version=Non
             if reason:
                 s.update(strategy=p["strategy"], reason=reason)
             o = order(symbol, "SELL" if p else "BUY", 0, s, now - 1, key=str(now))
+            if config.botChooses and not p:
+                o["botChoice"] = True
             try:
                 trades.append(fill(a, m, q, s, o, r, now))
             except ValueError:

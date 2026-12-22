@@ -1953,3 +1953,72 @@ img.coin {
     margin-left: 0;
   }
 }
+.coinSlots {
+  display: grid;
+  flex-basis: 100%;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+.coinSlots > div {
+  border: 1px solid #23303a;
+  border-radius: 7px;
+  background: #090e15;
+  min-width: 0;
+}
+.coinSlots button,
+.emptySlot {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  width: 100%;
+  padding: 6px 10px;
+  justify-content: flex-start;
+  text-align: left;
+}
+.coinSlots button:hover {
+  background: #152129;
+  border-radius: 6px;
+}
+.coinSlots button span:not(.coin) {
+  min-width: 0;
+}
+.coinSlots b,
+.coinSlots small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.coinSlots small {
+  font-size: 10px;
+  margin-top: 3px;
+}
+.emptySlot {
+  font: 11px "JetBrains Mono";
+  color: #94a1b3;
+  justify-content: center;
+}
+@media (max-width: 1180px) {
+  .coinSlots {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .coinSlots {
+    order: 4;
+  }
+  .coinSlots button {
+    padding: 6px;
+    gap: 6px;
+  }
+}
+@media (max-width: 570px) {
+  .coinSlots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .coinSlots button,
+  .emptySlot {
+    min-height: 39px;
+  }
+}

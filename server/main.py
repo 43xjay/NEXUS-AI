@@ -537,6 +537,7 @@ class Command(Strict):
         "reset",
         "config",
         "choose",
+        "chooseEight",
         "watch",
         "order",
         "basket",

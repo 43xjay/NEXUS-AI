@@ -2,7 +2,15 @@ import time
 from copy import deepcopy
 
 from . import broker
-from .quant import PAPER_MEMES, PAPER_MARKETS, SYMBOLS, Config, assess, saved_config
+from .quant import (
+    BOT_LIMIT,
+    PAPER_MEMES,
+    PAPER_MARKETS,
+    SYMBOLS,
+    Config,
+    assess,
+    saved_config,
+)
 from .selection import priority
 from .store import initial, log
 
@@ -142,14 +150,16 @@ class Engine:
                 ("deposit", dict(deposit=str(cmd.balance), previous=a["id"]), None)
             )
             log(rows, "System", "New virtual account · prior history archived")
-        elif action in ("choose", "config"):
+        elif action in ("choose", "chooseEight", "config"):
             if st["running"] or a["pending"]:
                 raise ValueError("Pause before changing limits or coin selection")
-            if action == "choose":
+            if action in ("choose", "chooseEight"):
                 # Read limits from the current server state, never a stale tab.
                 if cmd.config is not None:
                     raise ValueError("Coin selection cannot change risk settings")
                 cfg = Config(**{**st["config"], "botChooses": True})
+                if action == "chooseEight":
+                    cfg.rules.slots = BOT_LIMIT
             else:
                 cfg = cmd.config
             if cfg is None or not set(cfg.markets) <= self.markets.keys():
@@ -159,7 +169,7 @@ class Engine:
             log(
                 rows,
                 "System",
-                "Bot chooses across all supported markets"
+                f"Bot chooses across all supported markets · up to {cfg.rules.bot_limit} picks"
                 if cfg.botChooses
                 else "Custom market configuration saved",
             )
@@ -226,11 +236,11 @@ class Engine:
                         cmd.key,
                     )
         self.commit(st, rows)
-        if action in ("choose", "config", "start", "stop", "reset"):
+        if action in ("choose", "chooseEight", "config", "start", "stop", "reset"):
             self.epoch += 1
             self.deferred.clear()
             self.lastScan.clear()
-        if action in ("choose", "config") and self.quotes:
+        if action in ("choose", "chooseEight", "config") and self.quotes:
             self.signals = self.scan(cfg, now)
 
     def settled(self, sym):
@@ -450,15 +460,61 @@ class Engine:
         held = set(account["positions"])
         pending = {o["symbol"] for o in account["pending"].values()}
         ordered = sorted(signals.items(), key=priority)
+        candidates = [
+            k for k, s in ordered if s["decision"] == "BUY" and k not in held | pending
+        ]
+        watching = []
+        if cfg.botChooses:
+            # Preview the same reservations as the worker on a private copy.
+            # Fill remaining display slots with screened HOLDs for observation
+            # only. They cannot reserve real capacity or enter the order journal.
+            preview = deepcopy(account)
+            marks = broker.marks(preview, self.quotes)
+
+            def fits(sym):
+                order = broker.order(
+                    sym, "BUY", 0, signals[sym], now, key="preview-" + sym
+                )
+                order["botChoice"] = True
+                try:
+                    broker.validate(
+                        preview,
+                        marks,
+                        self.quotes[sym],
+                        signals[sym],
+                        order,
+                        cfg.rules,
+                        now,
+                        reserve=True,
+                    )
+                except ValueError:
+                    return False
+                preview["pending"][order["id"]] = order
+                return True
+
+            candidates = (
+                [sym for sym in candidates if fits(sym)]
+                if not self.state["emergency"]
+                else []
+            )
+            if cfg.strategies and not self.state["emergency"]:
+                for sym, s in sorted(
+                    signals.items(), key=lambda item: (-item[1]["score"], item[0])
+                ):
+                    if (
+                        sym not in held | pending
+                        and s["decision"] == "HOLD"
+                        and all(s["checks"].values())
+                        and fits(sym)
+                    ):
+                        watching.append(sym)
         return dict(
+            limit=cfg.rules.bot_limit if cfg.botChooses else cfg.rules.slots,
+            watching=watching,
             total=len(universe),
             ready=sum(s["checks"]["Continuous history"] for s in signals.values()),
             passed=sum(all(s["checks"].values()) for s in signals.values()),
-            candidates=[
-                k
-                for k, s in ordered
-                if s["decision"] == "BUY" and k not in held | pending
-            ],
+            candidates=candidates,
             ranked=[k for k, s in ordered if s.get("edge") and k not in held],
         )
 

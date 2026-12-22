@@ -18,6 +18,7 @@ export function AutoPick({ s, select, go }: Props) {
   const queued = Object.values(s.account.pending)
     .filter((x) => x.side === "BUY" && x.strategy !== "Manual")
     .map((x) => x.symbol);
+  const setups = Array.from(new Set([...queued, ...picks, ...cases]));
   const enabled = s.config.autoPick;
   const memes = s.memeCoins.filter((k) => s.quotes[k]);
   return (
@@ -84,7 +85,7 @@ export function AutoPick({ s, select, go }: Props) {
           ? " Estimates use up to 500 closed one-minute candles, minus round-trip costs and one standard error. Actual returns can differ."
           : ""}
       </p>
-      {enabled && cases.length > 0 && (
+      {enabled && setups.length > 0 && (
         <div className="scroll">
           <table>
             <thead>
@@ -104,9 +105,10 @@ export function AutoPick({ s, select, go }: Props) {
               </tr>
             </thead>
             <tbody>
-              {cases.slice(0, 6).map((k) => {
+              {setups.slice(0, 8).map((k) => {
                 const a = s.signals[k],
-                  edge = a.edge!;
+                  edge = a?.edge;
+                if (!edge) return null;
                 return (
                   <tr key={k}>
                     <td>

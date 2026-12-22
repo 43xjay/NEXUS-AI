@@ -114,7 +114,8 @@ class AutoPick(unittest.TestCase):
         self.assertEqual(e.state["config"]["rules"], cfg.rules.model_dump())
         self.assertTrue(e.state["config"]["autoPick"])
         self.assertEqual(e.selection(NOW)["total"], len(PAPER_MARKETS))
-        self.assertEqual(e.selection(NOW)["candidates"], ["TRUMP", "BTC", "FARTCOIN"])
+        self.assertEqual(e.selection(NOW)["ranked"], ["TRUMP", "BTC", "FARTCOIN"])
+        self.assertEqual(e.selection(NOW)["candidates"], ["TRUMP"])
         self.assertEqual(e.selection(NOW + 22)["candidates"], [])
         e.command(Command(action="start"), NOW)
         with self.assertRaisesRegex(ValueError, "Pause"):
@@ -182,6 +183,7 @@ class AutoPick(unittest.TestCase):
     def test_legacy_custom_selection_stays_restricted_until_enabled(self):
         state = deepcopy(self.e.state)
         state["config"]["markets"] = ["FARTCOIN"]
+        state["config"]["rules"]["slots"] = 5
         del state["config"]["botChooses"]
         self.e.commit(state, [])
         restored = Engine(self.db, "paper")
@@ -192,6 +194,127 @@ class AutoPick(unittest.TestCase):
                 Command(action="choose", config=Config(rules=Rules(slots=20))), NOW
             )
         self.assertEqual(restored.state["config"]["rules"]["slots"], 5)
+
+    def offer(self, symbols):
+        self.q = {}
+        for rank, sym in enumerate(symbols):
+            bars, self.q[sym] = trend(sym, 0.00185 - rank * 0.00006)
+            self.e.bars[sym] = bars + [[NOW, 1, 1, 1, 1, 100]]
+        self.tick(1)
+
+    def test_eight_ranked_picks_fill_and_block_ninth_under_total_limit(self):
+        symbols = [
+            "TRUMP",
+            "BTC",
+            "FARTCOIN",
+            "ETH",
+            "SOL",
+            "AVAX",
+            "XRP",
+            "ADA",
+            "LINK",
+            "SUI",
+        ]
+        self.offer(symbols)
+        e = self.e
+        before = deepcopy(e.state)
+        self.assertEqual(e.selection(NOW + 1)["candidates"], symbols[:8])
+        self.assertEqual(e.selection(NOW + 1)["limit"], 8)
+        self.assertEqual(e.state, before)
+        self.assertFalse(self.db.history("paper", "order"))
+        e.command(Command(action="start"), NOW + 1)
+        self.tick(3)
+        pending = list(e.state["account"]["pending"].values())
+        self.assertEqual([o["symbol"] for o in pending], symbols[:8])
+        self.assertTrue(
+            all(o["botChoice"] and d(o["reserved"]) == 250 for o in pending)
+        )
+        self.assertEqual(sum(d(o["reserved"]) for o in pending), 2000)
+        self.assertEqual(e.signals["LINK"]["reason"], "Position limit")
+        self.assertEqual(e.selection(NOW + 3)["candidates"], [])
+        self.tick(5)
+        self.tick(7)
+        a = e.state["account"]
+        self.assertEqual(set(a["positions"]), set(symbols[:8]))
+        self.assertFalse(a["pending"])
+        self.assertEqual(len(self.db.history("paper", "execution")), 8)
+        metrics = e.snapshot()["metrics"]
+        self.assertLessEqual(d(metrics["deployed"]), d(metrics["equity"]) * d("0.20"))
+        self.assertLessEqual(
+            d(metrics["memeDeployed"]), d(metrics["equity"]) * d("0.06")
+        )
+        self.assertTrue(self.db.reconcile("paper", a))
+        restarted = Engine(self.db, "paper")
+        self.assertTrue(restarted.healthy)
+        self.assertFalse(restarted.state["running"])
+        self.assertEqual(restarted.state["account"], a)
+
+    def test_eight_meme_picks_require_matching_sublimit(self):
+        symbols = [
+            "TRUMP",
+            "BONK",
+            "DOGE",
+            "SHIB",
+            "WIF",
+            "PEPE",
+            "FLOKI",
+            "PENGU",
+            "FARTCOIN",
+        ]
+        self.offer(symbols)
+        e = self.e
+        self.assertEqual(e.selection(NOW + 1)["candidates"], symbols[:2])
+        e.command(
+            Command(
+                action="config",
+                config=Config(botChooses=True, rules=Rules(slots=12, memeSlots=8)),
+            ),
+            NOW + 1,
+        )
+        e.command(Command(action="start"), NOW + 1)
+        self.tick(3)
+        orders = list(e.state["account"]["pending"].values())
+        self.assertEqual([o["symbol"] for o in orders], symbols[:8])
+        self.assertTrue(all(d(o["reserved"]) == 75 for o in orders))
+        self.tick(5)
+        self.assertEqual(len(e.state["account"]["positions"]), 8)
+        self.assertLessEqual(d(e.snapshot()["metrics"]["memeDeployed"]), 600)
+        self.assertTrue(self.db.reconcile("paper", e.state["account"]))
+
+    def test_eight_slot_upgrade_is_paused_and_preserves_tighter_limits(self):
+        rules = Rules(slots=1, memeSlots=0, exposure=9, allocation=0.5)
+        cfg = Config(markets=["BTC"], rules=rules)
+        e = self.e
+        e.command(Command(action="config", config=cfg), NOW)
+        e.command(Command(action="chooseEight"), NOW)
+        self.assertTrue(e.state["config"]["botChooses"])
+        self.assertEqual(e.state["config"]["rules"], {**rules.model_dump(), "slots": 8})
+        self.assertEqual(e.state["config"]["markets"], ["BTC"])
+        self.assertFalse(e.state["running"])
+        self.assertEqual(
+            self.db.history("paper", "version", 1)[0]["config"], cfg.model_dump()
+        )
+        e.command(Command(action="start"), NOW)
+        with self.assertRaisesRegex(ValueError, "Pause"):
+            e.command(Command(action="chooseEight"), NOW)
+        self.tick(4)
+        [o] = e.state["account"]["pending"].values()
+        self.assertEqual(o["symbol"], "BTC")
+        self.assertEqual(d(o["reserved"]), 50)
+
+    def test_watching_never_reserves_or_forces_orders(self):
+        for key in self.q:
+            self.e.bars[key] = self.e.bars[key][-90:]
+        self.e.command(Command(action="start"), NOW)
+        self.tick(3)
+        scan = self.e.selection(NOW + 3)
+        self.assertTrue(scan["watching"])
+        self.assertFalse(scan["candidates"])
+        self.assertFalse(self.e.state["account"]["pending"])
+        self.assertFalse(self.db.history("paper", "order"))
+        self.assertFalse(self.e.selection(NOW + 30)["watching"])
+        self.e.command(Command(action="stop"), NOW + 3)
+        self.assertFalse(self.e.selection(NOW + 3)["watching"])
 
     def test_signal_must_still_have_evidence_at_fill(self):
         self.e.command(Command(action="start"), NOW)

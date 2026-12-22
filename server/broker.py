@@ -133,7 +133,9 @@ def validate(a, m, q, s, o, r, now, *, reserve=False):
         for key, order in a["pending"].items()
         if key != o["id"] and order["side"] == "BUY"
     ]
-    if len(a["positions"]) + len(buys) >= r.slots:
+    automatic = o.get("botChoice", False)
+    limit = r.bot_limit if automatic else r.slots
+    if len(a["positions"]) + len(buys) >= limit:
         raise ValueError("Position limit")
     held = sum((d(p["reserved"]) for p in buys), D(0))
     eq = d(m["equity"])
@@ -146,6 +148,10 @@ def validate(a, m, q, s, o, r, now, *, reserve=False):
         * d(r.risk)
         / (d(r.stop) + 2 * d(r.fee) + d(s["spread"]) + 2 * d(r.slippage)),
     )
+    if automatic:
+        # Reserve at most one equal share. An early pick cannot consume the
+        # budget for later opportunities. The account caps above still apply.
+        cap = min(cap, eq * d(r.exposure) / (100 * limit))
     if sym in MEMES:
         meme_buys = [p for p in buys if p["symbol"] in MEMES]
         if len(MEMES.intersection(a["positions"])) + len(meme_buys) >= r.memeSlots:
@@ -158,6 +164,8 @@ def validate(a, m, q, s, o, r, now, *, reserve=False):
         if room < d(".01") or d(o["amount"]) > room:
             raise ValueError("Meme exposure limit")
         cap = min(cap, room)
+        if automatic:
+            cap = min(cap, eq * d(r.memeExposure) / (100 * min(limit, r.memeSlots)))
     if "reserved" in o:
         cap = min(cap, d(o["reserved"]))
     amount = d(o["amount"]) or cap
